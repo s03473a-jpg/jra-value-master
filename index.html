@@ -252,7 +252,7 @@ function showHistory(){
   const winner=p.winner?"1着 "+escapeHTML(p.winner):"結果未入力";
   const top=[...p.horses].sort((a,b)=>b.probability-a.probability)[0];
   const correct=p.winner&&top? (top.name===p.winner?"｜最上位予測が的中":"｜最上位予測は不的中"):"";
-  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}・${escapeHTML(p.surface||"種別未記録")}｜${escapeHTML(p.race)}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span></div>`;
+  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}・${escapeHTML(p.surface||"種別未記録")}｜${escapeHTML(p.race)}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span>${p.horses.filter(h=>h.commonMemo||h.raceMemo).map(h=>`<div class="small"><b>${escapeHTML(h.name)}</b>${h.commonMemo?`<br>共通：${escapeHTML(h.commonMemo)}`:""}${h.raceMemo?`<br>今回：${escapeHTML(h.raceMemo)}`:""}</div>`).join("")}</div>`;
  }).join("");
  const old=history.length?'<div class="small">以前の結果記録（予測との照合なし）</div>'+history.slice(0,10).map(x=>`<div class="status">${escapeHTML(x.date||"")}｜${escapeHTML(x.race||"レース名なし")}｜1着 ${escapeHTML(x.winner||"")}</div>`).join(""):"";
  box.innerHTML=recent+old;
