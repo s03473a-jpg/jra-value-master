@@ -14,7 +14,7 @@ h1{color:#e5bd65;font-size:25px;margin:0}
 h2{font-size:17px;color:#e5bd65;margin-top:0}
 input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}
 textarea{display:block;min-height:64px;background:#101923;color:white;resize:vertical}
-input,select{background:#101923;color:white}
+input,select{background:#101923;color:white}\n.distance-select{min-height:54px;font-size:18px;font-weight:bold;cursor:pointer;padding:14px;}\n#customDistance{min-height:50px;font-size:18px;}
 button{background:#d5ad55;color:#17202a;font-weight:bold;border:0;cursor:pointer}
 button.secondary{background:#344456;color:white}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -46,7 +46,36 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </select>
 <label class="small" for="surface">コース種別</label>
 <select id="surface"><option value="芝">芝</option><option value="ダート">ダート</option></select>
-<input id="distance" type="number" min="1000" max="5000" step="100" placeholder="距離（m） 例：2000">
+<label class="small" for="distance">距離（m）</label>
+<select id="distance" class="distance-select">
+<option value="">距離を選択してください</option>
+<option value="1000">1000m</option>
+<option value="1150">1150m</option>
+<option value="1200">1200m</option>
+<option value="1300">1300m</option>
+<option value="1400">1400m</option>
+<option value="1500">1500m</option>
+<option value="1600">1600m</option>
+<option value="1700">1700m</option>
+<option value="1800">1800m</option>
+<option value="1900">1900m</option>
+<option value="2000">2000m</option>
+<option value="2100">2100m</option>
+<option value="2200">2200m</option>
+<option value="2300">2300m</option>
+<option value="2400">2400m</option>
+<option value="2500">2500m</option>
+<option value="2600">2600m</option>
+<option value="2800">2800m</option>
+<option value="3000">3000m</option>
+<option value="3200">3200m</option>
+<option value="3400">3400m</option>
+<option value="3600">3600m</option>
+<option value="4000">4000m</option>
+<option value="4100">4100m</option>
+<option value="other">その他（手入力）</option>
+</select>
+<input id="customDistance" type="number" min="1000" max="5000" step="50" inputmode="numeric" placeholder="距離を入力（m）" style="display:none">
 <label class="small" for="going">馬場状態</label>
 <select id="going">
 <option>良</option><option>稍重</option><option>重</option><option>不良</option>
@@ -155,7 +184,7 @@ const courseRouteByDistance = {
 function updateCourseProfile(){
  const course=document.getElementById("course").value;
  const surface=document.getElementById("surface").value;
- const distance=Number(document.getElementById("distance").value)||0;
+ const distance=getSelectedDistance();
  const fact=courseFacts[course];
  let detail=courseTraits[course][surface];
  let routeLabel="";
@@ -235,7 +264,7 @@ function savePrediction(){
  if(!lastCalculated||!horses.length){alert("先に勝率・期待値を計算してください。");return;}
  const race=document.getElementById("race").value.trim();
  const date=document.getElementById("raceDate").value;
- const distance=Number(document.getElementById("distance").value)||null;
+ const distance=getSelectedDistance()||null;
  if(!race){alert("レース名を入力してください。");return;}
  const now=new Date();
  const item={
@@ -307,7 +336,7 @@ document.getElementById("horse").addEventListener("change",()=>{const n=document
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
 document.getElementById("course").addEventListener("change",updateCourseProfile);
 document.getElementById("surface").addEventListener("change",updateCourseProfile);
-document.getElementById("distance").addEventListener("input",updateCourseProfile);
+document.getElementById("distance").addEventListener("change",()=>{\n const custom=document.getElementById("customDistance");\n custom.style.display=document.getElementById("distance").value==="other"?"block":"none";\n if(document.getElementById("distance").value!=="other")custom.value="";\n updateCourseProfile();\n});\ndocument.getElementById("customDistance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
