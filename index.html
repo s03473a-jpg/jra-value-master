@@ -62,7 +62,11 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="card">
 <h2>出走馬を登録</h2>
 <input id="horse" placeholder="馬名">
-<input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ">
+<label class="small" for="commonMemo">この馬の共通メモ（次のレースにも引き継ぎ）</label>
+<textarea id="commonMemo" rows="2" placeholder="例：左回りが得意、スタートに課題"></textarea>
+<label class="small" for="raceMemo">今回のレース用メモ（この予測だけに保存）</label>
+<textarea id="raceMemo" rows="2" placeholder="例：展開が向きそう、馬体重に注目"></textarea>
+<input id="odds"
 <input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
 <button onclick="addHorse()">馬を追加</button>
 <div class="small">現在の評価は手入力です。高いほど評価が高い設定です。自動能力評価は今後の開発項目です。</div>
@@ -106,7 +110,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="small">
 ・勝率は入力した評価をもとにした簡易推定です。実際の競走能力を学習した勝率ではありません。<br>
 ・期待値＝推定勝率×入力オッズです。1.0超は、この簡易推定上の数値です。<br>
-・予測保存と結果照合に対応しました。現時点では、結果を使った自動学習・モデル更新はまだ行いません。<br>
+・予測保存と結果照合、馬ごとの共通メモ・レースごとのメモ保存に対応しました。現時点では、結果を使った自動学習・モデル更新はまだ行いません。<br>
 ・JRA公式コース紹介の基礎情報を表示します。コース傾向の統計分析、公式データの自動取得、お宝馬スカウターは今後の開発項目です。<br>
 ・予測結果は的中や利益を保証しません。
 </div>
@@ -116,6 +120,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 let horses=[];
 let predictions=loadArray("jraPredictionsV1");
 let history=loadArray("jraHistory");
+let commonMemos=loadObject("jraHorseMemosV1");
 let lastCalculated=false;
 
 const courseFacts = {
@@ -143,6 +148,7 @@ function loadArray(key){
   return Array.isArray(value)?value:[];
  }catch(e){return [];}
 }
+function loadObject(key){try{const value=JSON.parse(localStorage.getItem(key)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(e){return {};}}
 function persist(key,value){
  try{
   localStorage.setItem(key,JSON.stringify(value));
@@ -160,8 +166,13 @@ function addHorse(){
   alert("馬名・オッズ・評価を正しく入力してください");return;
  }
  if(horses.some(h=>h.name===name)){alert("同じ馬名が登録されています。");return;}
- horses.push({name,odds,rating});
+ const commonMemo=document.getElementById("commonMemo").value.trim();
+ const raceMemo=document.getElementById("raceMemo").value.trim();
+ if(commonMemo){commonMemos[name]=commonMemo;if(!persist("jraHorseMemosV1",commonMemos))return;}
+ horses.push({name,odds,rating,commonMemo:commonMemos[name]||"",raceMemo});
  document.getElementById("horse").value="";
+ document.getElementById("commonMemo").value="";
+ document.getElementById("raceMemo").value="";
  document.getElementById("odds").value="";
  document.getElementById("rating").value="";
  lastCalculated=false;
@@ -185,7 +196,7 @@ function showHorses(){
  const box=document.getElementById("results");
  if(!horses.length){box.textContent="馬を登録してください。";return;}
  box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th></tr>"+
- horses.map(h=>`<tr><td>${escapeHTML(h.name)}</td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
+ horses.map(h=>`<tr><td>${escapeHTML(h.name)}<div class="small">${h.commonMemo?"共通メモあり ":""}${h.raceMemo?"今回メモあり":""}</div></td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
 }
 function savePrediction(){
  if(!lastCalculated||!horses.length){alert("先に勝率・期待値を計算してください。");return;}
@@ -199,7 +210,7 @@ function savePrediction(){
   savedAt:now.toISOString(),date,race,course:document.getElementById("course").value,
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
   method:"manual-rating-softmax-v1",
-  horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev})),
+  horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||""})),
   winner:null,resultAt:null
  };
  predictions.unshift(item);
@@ -250,8 +261,8 @@ function clearHorses(){
  if(confirm("登録した出走馬を消しますか？")){horses=[];lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
 }
 function exportData(){
- const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","1着馬","結果","計算方式"]];
- predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+ const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","1着馬","結果","計算方式"]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
@@ -259,6 +270,7 @@ function exportData(){
 function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
 document.getElementById("course").addEventListener("change",updateCourseProfile);
 document.getElementById("surface").addEventListener("change",updateCourseProfile);
