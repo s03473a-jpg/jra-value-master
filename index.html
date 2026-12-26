@@ -53,6 +53,13 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <div class="card">
+<h2>JRA公式コース情報</h2>
+<div id="courseProfile" class="status">競馬場と芝・ダートを選択すると、コース形状の基礎情報を表示します。</div>
+<div class="small">直線距離・高低差などのコース構造データです。脚質有利などの馬場バイアスや勝率補正を示すものではありません。</div>
+<a id="courseOfficialLink" href="https://www.jra.go.jp/facilities/race/" target="_blank" rel="noopener" style="color:#e5bd65">JRA公式 競馬場・コース情報</a>
+</div>
+
+<div class="card">
 <h2>出走馬を登録</h2>
 <input id="horse" placeholder="馬名">
 <input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ">
@@ -100,7 +107,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 ・勝率は入力した評価をもとにした簡易推定です。実際の競走能力を学習した勝率ではありません。<br>
 ・期待値＝推定勝率×入力オッズです。1.0超は、この簡易推定上の数値です。<br>
 ・予測保存と結果照合に対応しました。現時点では、結果を使った自動学習・モデル更新はまだ行いません。<br>
-・JRA公式データの自動取得、馬場バイアス分析、お宝馬スカウターは今後の開発項目です。<br>
+・JRA公式コース紹介の基礎情報を表示します。コース傾向の統計分析、公式データの自動取得、お宝馬スカウターは今後の開発項目です。<br>
 ・予測結果は的中や利益を保証しません。
 </div>
 </div>
@@ -111,6 +118,25 @@ let predictions=loadArray("jraPredictionsV1");
 let history=loadArray("jraHistory");
 let lastCalculated=false;
 
+const courseFacts = {
+ "札幌":{url:"https://www.jra.go.jp/facilities/race/sapporo/course/",芝:"直線266.1m・高低差0.7m",ダート:"直線264.3m・高低差0.9m"},
+ "函館":{url:"https://www.jra.go.jp/facilities/race/hakodate/course.html",芝:"直線262.1m・高低差3.5m",ダート:"直線260.3m・高低差3.5m"},
+ "福島":{url:"https://www.jra.go.jp/facilities/race/fukushima/course/index.html",芝:"直線292.0m・高低差1.9m",ダート:"直線295.7m・高低差2.1m"},
+ "新潟":{url:"https://www.jra.go.jp/facilities/race/niigata/course/",芝:"内回り直線358.7m／外回り658.7m・高低差0.8m／2.2m",ダート:"直線353.9m・高低差0.6m"},
+ "東京":{url:"https://www.jra.go.jp/facilities/race/tokyo/course/",芝:"直線525.9m・高低差2.7m",ダート:"直線501.6m・高低差2.5m"},
+ "中山":{url:"https://www.jra.go.jp/facilities/race/nakayama/course/index.html",芝:"直線310m・高低差5.3m",ダート:"直線308m・高低差4.5m"},
+ "中京":{url:"https://www.jra.go.jp/facilities/race/chukyo/course/index.html",芝:"直線412.5m・高低差3.5m",ダート:"直線410.7m・高低差3.4m"},
+ "京都":{url:"https://www.jra.go.jp/facilities/race/kyoto/course/index.html",芝:"内回り直線328.4m／外回り403.7m・高低差3.1m／4.3m",ダート:"直線329.1m"},
+ "阪神":{url:"https://www.jra.go.jp/facilities/race/hanshin/course/",芝:"内回り直線356.5m／外回り473.6m・高低差1.9m／2.4m",ダート:"直線352.7m・高低差1.6m"},
+ "小倉":{url:"https://www.jra.go.jp/facilities/race/kokura/course/",芝:"直線293m・高低差3.0m",ダート:"直線291.3m・高低差2.9m"}
+};
+function updateCourseProfile(){
+ const course=document.getElementById("course").value;
+ const surface=document.getElementById("surface").value;
+ const fact=courseFacts[course];
+ document.getElementById("courseProfile").textContent=course+"・"+surface+"： "+fact[surface]+"（JRA公式コース紹介）";
+ document.getElementById("courseOfficialLink").href=fact.url;
+}
 function loadArray(key){
  try{
   const value=JSON.parse(localStorage.getItem(key)||"[]");
@@ -234,6 +260,9 @@ function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
+document.getElementById("course").addEventListener("change",updateCourseProfile);
+document.getElementById("surface").addEventListener("change",updateCourseProfile);
+updateCourseProfile();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
 </body>
