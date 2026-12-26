@@ -97,3 +97,5 @@ JRA全10競馬場対応の個人用競馬分析ツール（PC・スマートフ�
 - [JRA ご利用に際して](https://www.jra.go.jp/use/index.html)
 - [JRA FAQ：過去のレース成績の掲載先](https://www.jra.go.jp/faq/pop02/1_6.html)
 - [JRA FAQ：お問い合わせ窓口](https://www.jra.go.jp/faq/contact.html)（一般向け意見フォームは2026-12-27確認時点で一時休止の案内。電話窓口は同ページ参照）
+
+- 全データのJSONバックアップと、既存データを残す統合復元（アプリ独自形式）
