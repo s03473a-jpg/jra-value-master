@@ -26,6 +26,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 .bad{color:#ff9292}
 .small{font-size:12px;color:#aab7c4;line-height:1.7}
 .status{padding:8px;border-radius:7px;background:#101923;margin:8px 0;font-size:12px;color:#c5d0da}
+.source-link{display:block;color:#e5bd65;padding:12px;margin:7px 0;background:#101923;border:1px solid #435163;border-radius:8px;text-decoration:none;font-weight:bold}
 </style>
 </head>
 <body>
@@ -82,6 +83,16 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <select id="going">
 <option>良</option><option>稍重</option><option>重</option><option>不良</option>
 </select>
+</div>
+
+<div class="card">
+<h2>JRA公式データ参照・取込準備</h2>
+<div id="officialSourceStatus" class="status">選択した開催条件に合わせて、JRA公式の資料を開けます。</div>
+<a class="source-link" href="https://www.jra.go.jp/keiba/rpdf/" target="_blank" rel="noopener">開催場別出馬表（公式PDF）を開く</a>
+<a class="source-link" href="https://www.jra.go.jp/datafile/seiseki/" target="_blank" rel="noopener">過去レース成績・成績表PDFを開く</a>
+<a class="source-link" href="https://www.jra.go.jp/keiba/baba/" target="_blank" rel="noopener">JRA公式 馬場情報を開く</a>
+<a class="source-link" href="https://www.jra.go.jp/keiba/" target="_blank" rel="noopener">JRA公式 出馬表・オッズ・レース結果を開く</a>
+<div class="small">現段階は公式ページへの安全な導線です。自動取得・PDF解析・データ保存はまだ行いません。JRA公式ページで内容を確認してから入力してください。開催場別出馬表PDFの掲載期間は8週間です。過去成績は1986年以降の検索ページ、2002年以降は成績PDFも案内されています。</div>
 </div>
 
 <div class="card">
@@ -370,6 +381,14 @@ function escapeHTML(s){
 }
 document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
+function updateOfficialSourceStatus(){
+ const date=document.getElementById("raceDate").value||"開催日未設定";
+ const course=document.getElementById("course").value;
+ const race=document.getElementById("race").value.trim()||"レース名未入力";
+ document.getElementById("officialSourceStatus").textContent=date+"｜"+course+"｜"+race+" の公式資料を上のリンクから確認してください。自動取込は未実装です。";
+}
+document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
+document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
 document.getElementById("course").addEventListener("change",updateCourseProfile);
 document.getElementById("surface").addEventListener("change",updateCourseProfile);
 document.getElementById("distance").addEventListener("change",()=>{
@@ -380,6 +399,7 @@ document.getElementById("distance").addEventListener("change",()=>{
 });
 document.getElementById("customDistance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
+updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
 </body>
