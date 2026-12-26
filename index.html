@@ -192,20 +192,38 @@ function updateCourseProfile(){
  const fact=courseFacts[course];
  let detail=courseTraits[course][surface];
  let routeLabel="";
+ let metrics=fact[surface];
  const routeMap=courseRouteByDistance[course]&&courseRouteByDistance[course][surface];
  if(routeMap&&distance>0){
   if(routeMap[distance]) routeLabel=routeMap[distance];
-  else routeLabel="この距離の設定は公式発走距離表で確認できません";
+  else routeLabel="この距離の設定はJRA公式発走距離表で確認できません";
+ }
+ if(course==="京都"&&surface==="芝"&&distance>0&&routeLabel){
+  if(routeLabel==="外回り"){
+   metrics="直線403.7m・高低差4.3m（Aコース基準）";
+   detail="外回り。3コーナー付近の坂を上り、4コーナーにかけて下るレイアウト。内回りよりコーナーがゆったりしています。";
+  }else if(routeLabel==="内回り"){
+   metrics="直線328.4m・高低差3.1m（Aコース基準）";
+   detail="内回り。外回りよりコンパクトで、3・4コーナーのカーブもタイト。3コーナー付近の坂を越えて直線に向かいます。";
+  }else if(routeLabel.includes("両設定")){
+   metrics="内回り：直線328.4m・高低差3.1m／外回り：直線403.7m・高低差4.3m（Aコース基準）";
+   detail="この距離には内回り・外回りの両方の発走設定があります。実際に使用する回りは当該レースのJRA公式出馬表・コース案内で確認してください。";
+  }
+ }
+ if(course==="中山"&&surface==="芝"&&distance>0&&routeLabel){
+  if(routeLabel==="内回り") detail="内回り。2・3コーナーのカーブがタイトな小回りコース。ゴール前には高低差の大きな急坂があります。";
+  else if(routeLabel==="外回り") detail="外回り。内回りよりコーナーがゆったりしたレイアウト。コース全体の高低差は5.3mで、ゴール前に急坂があります。";
+  else if(routeLabel.includes("両設定")) detail="この距離には内回り・外回りの両方の発走設定があります。実際に使用する回りは当該レースのJRA公式出馬表・コース案内で確認してください。内回りはコーナーがタイトです。";
  }
  if(course==="新潟"&&surface==="芝"){
-  if(distance===1000){routeLabel="直線コース";detail="芝1000mの直線コース。コーナーを回らない特殊な設定です。";}
+  if(distance===1000){routeLabel="直線コース";metrics="直線1000m（コーナーなし）";detail="芝1000mの直線コース。コーナーを回らない特殊な設定です。";}
   else if(distance>0){detail="内回り・外回りの設定があります。距離だけで断定せず、当該レースのJRA公式出馬表・コース案内で確認してください。内・外とも3・4コーナーはスパイラルカーブ。";}
  }
  if(course==="阪神"&&surface==="芝"&&distance>0){routeLabel="距離別設定の照合が必要";detail+=" 距離別の内回り・外回りはJRA公式の発走距離表で確認してください。";}
- if((course==="京都"||course==="中山")&&surface==="芝"&&distance>0&&!routeLabel){routeLabel="公式発走距離表に該当なし";detail+=" 入力距離がJRA公式の芝発走距離一覧にあるか確認してください。";}
+ if((course==="京都"||course==="中山")&&surface==="芝"&&distance>0&&!routeLabel){routeLabel="JRA公式発走距離表に該当なし";detail+=" 入力距離がJRA公式の芝発走距離一覧にあるか確認してください。";}
  const routeText=routeLabel?"<br><b>距離別コース判定：</b>"+routeLabel:"<br><b>距離別コース判定：</b>距離を入力すると、公式資料で確認できる範囲を表示します。";
  const distanceText=distance>0?"<br><b>入力距離：</b>"+distance+"m":"";
- document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+fact[surface]+"</b>"+distanceText+routeText+"<br><b>コース形状：</b>"+detail+"<br><span class='small'>直線距離・高低差は競馬場の基礎値です。内外回りの数値はそれぞれの設定値です。脚質への影響は一般的な参考情報で、当日の馬場バイアスを示すものではありません。</span>";
+ document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+metrics+"</b>"+distanceText+routeText+"<br><b>コース形状：</b>"+detail+"<br><span class='small'>直線距離・高低差はJRA公式コースデータのAコース基準値です。京都は使用コース（A〜D）により直線距離が変わる場合があります。脚質への影響や当日の馬場バイアスを示すものではありません。</span>";
  document.getElementById("courseOfficialLink").href=fact.url;
 }
 function loadArray(key){
