@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JRA VALUE MASTER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101923;color:#f4f6f8;font-family:sans-serif;padding:16px}
+header{text-align:center;padding:18px 0}
+h1{color:#e5bd65;font-size:25px;margin:0}
+.sub{color:#aab7c4;font-size:12px;margin-top:8px}
+.card{background:#1c2937;border:1px solid #344456;border-radius:12px;padding:16px;margin:14px 0}
+h2{font-size:17px;color:#e5bd65;margin-top:0}
+input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}
+input,select{background:#101923;color:white}
+button{background:#d5ad55;color:#17202a;font-weight:bold;border:0}
+button.secondary{background:#344456;color:white}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
+.good{color:#7fe0a2;font-weight:bold}
+.bad{color:#ff9292}
+.small{font-size:12px;color:#aab7c4;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+<h1>JRA VALUE MASTER</h1>
+<div class="sub">JRA競馬分析・期待値計算ツール</div>
+</header>
+
+<div class="card">
+<h2>レース情報</h2>
+<input id="race" placeholder="例：中山11R 有馬記念">
+<select id="course">
+<option>札幌</option><option>函館</option><option>福島</option>
+<option>新潟</option><option>東京</option><option>中山</option>
+<option>中京</option><option>京都</option><option>阪神</option>
+<option>小倉</option>
+</select>
+</div>
+
+<div class="card">
+<h2>出走馬を登録</h2>
+<input id="horse" placeholder="馬名">
+<input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ">
+<input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
+<button onclick="addHorse()">馬を追加</button>
+<div class="small">馬の評価は自分の予想で入力してください。高いほど評価が高い設定です。</div>
+</div>
+
+<div class="card">
+<h2>出走馬一覧・期待値予測</h2>
+<div id="results">馬を登録してください。</div>
+<button onclick="calculate()">勝率・期待値を計算</button>
+</div>
+
+<div class="card">
+<h2>レース結果を記録</h2>
+<input id="winner" placeholder="1着馬名">
+<button onclick="saveResult()">結果を保存</button>
+<div id="history" class="small"></div>
+</div>
+
+<div class="card">
+<h2>データ管理</h2>
+<button class="secondary" onclick="exportData()">記録をCSV保存</button>
+<button class="secondary" onclick="clearHorses()">出走馬をクリア</button>
+<div class="small">記録はこのブラウザ内に保存されます。同じ端末・ブラウザで利用してください。</div>
+</div>
+
+<div class="card">
+<h2>現在の機能について</h2>
+<div class="small">
+・勝率は入力した評価をもとにした簡易推定です。<br>
+・期待値＝推定勝率×単勝オッズです。1.0超が理論上のプラス期待値です。<br>
+・JRA公式データの自動取得、馬場バイアスの自動分析、機械学習はまだ未実装です。<br>
+・予測結果は的中や利益を保証しません。
+</div>
+</div>
+
+<script>
+let horses=[];
+let history=JSON.parse(localStorage.getItem("jraHistory")||"[]");
+
+function addHorse(){
+ const name=document.getElementById("horse").value.trim();
+ const odds=Number(document.getElementById("odds").value);
+ const rating=Number(document.getElementById("rating").value);
+ if(!name||odds<=0||rating<1||rating>100){
+  alert("馬名・オッズ・評価を正しく入力してください");
+  return;
+ }
+ horses.push({name,odds,rating});
+ document.getElementById("horse").value="";
+ document.getElementById("odds").value="";
+ document.getElementById("rating").value="";
+ showHorses();
+}
+
+function calculate(){
+ if(!horses.length){alert("先に馬を登録してください");return;}
+ const total=horses.reduce((s,h)=>s+Math.exp(h.rating/15),0);
+ horses=horses.map(h=>{
+  const probability=Math.exp(h.rating/15)/total;
+  return {...h,probability,ev:probability*h.odds};
+ });
+ showHorses();
+}
+
+function showHorses(){
+ const box=document.getElementById("results");
+ if(!horses.length){box.textContent="馬を登録してください。";return;}
+ box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th></tr>"+
+ horses.map(h=>`<tr><td>${escapeHTML(h.name)}</td><td>${h.odds}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
+}
+
+function saveResult(){
+ const winner=document.getElementById("winner").value.trim();
+ if(!winner){alert("1着馬名を入力してください");return;}
+ history.unshift({race:document.getElementById("race").value,course:document.getElementById("course").value,winner,date:new Date().toLocaleString("ja-JP")});
+ localStorage.setItem("jraHistory",JSON.stringify(history));
+ document.getElementById("winner").value="";
+ showHistory();
+}
+
+function showHistory(){
+ document.getElementById("history").innerHTML=history.length?
+ history.slice(0,30).map(x=>`${escapeHTML(x.date)}｜${escapeHTML(x.race||"レース名なし")}｜1着 ${escapeHTML(x.winner)}`).join("<br>"):
+ "まだ記録はありません。";
+}
+
+function clearHorses(){
+ if(confirm("登録した出走馬を消しますか？")){horses=[];showHorses();}
+}
+
+function exportData(){
+ const rows=[["日付","レース","競馬場","1着馬"],...history.map(x=>[x.date,x.race,x.course,x.winner])];
+ const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ a.download="jra_history.csv";a.click();
+ URL.revokeObjectURL(a.href);
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+showHorses();
+showHistory();
+</script>
+</body>
+</html>
