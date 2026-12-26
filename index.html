@@ -148,20 +148,31 @@ const courseTraits = {
  "阪神":{芝:"内回り・外回りがあります。外回りは大きくゆったり、内回りは比較的コンパクト。ゴール前に急坂があります。",ダート:"右回り。直線352.7m。ゴール前に上り坂があり、最後までスタミナが問われます。"},
  "小倉":{芝:"平坦・小回りの特徴。3・4コーナーはスパイラルカーブ。直線は293mで平坦ですが、コース全体には起伏があります。",ダート:"右回りの小回り。直線291.3mで、コース全体に起伏があります。"}
 };
+const courseRouteByDistance = {
+ "京都":{芝:{1100:"内回り",1200:"内回り",1400:"内回り・外回り（両設定）",1600:"内回り・外回り（両設定）",1800:"外回り",2000:"内回り・外回り（両設定）",2200:"外回り",2400:"外回り",3000:"外回り",3200:"外回り"}},
+ "中山":{芝:{1200:"外回り",1600:"外回り",1800:"内回り",2000:"内回り",2200:"外回り",2500:"内回り",2600:"外回り",3200:"内回り・外回り（両設定）",3600:"内回り",4000:"外回り"}}
+};
 function updateCourseProfile(){
  const course=document.getElementById("course").value;
  const surface=document.getElementById("surface").value;
  const distance=Number(document.getElementById("distance").value)||0;
  const fact=courseFacts[course];
  let detail=courseTraits[course][surface];
- if(course==="新潟"&&surface==="芝"){
-  if(distance===1000) detail="芝1000m直線コース。コーナーを回らない特殊な設定で、外枠の傾向にも注意。";
-  else if(distance>=1600&&distance!==2000&&distance!==2200&&distance!==2400) detail="芝外回りが使われる距離を含みます。外回りは大きく、直線658.7m。3・4コーナーはスパイラルカーブ。";
-  else if(distance>0) detail="芝内回り・外回りの設定があります。距離だけでコースを断定せず、レース条件の公式案内も確認してください。内・外とも3・4コーナーはスパイラルカーブ。";
+ let routeLabel="";
+ const routeMap=courseRouteByDistance[course]&&courseRouteByDistance[course][surface];
+ if(routeMap&&distance>0){
+  if(routeMap[distance]) routeLabel=routeMap[distance];
+  else routeLabel="この距離の設定は公式発走距離表で確認できません";
  }
- if(course==="京都"&&surface==="芝"&&distance>0) detail += " 距離により内回り・外回りが異なるため、確定したレース条件で最終確認が必要です。";
- if(course==="阪神"&&surface==="芝"&&distance>0) detail += " 距離により内回り・外回りが異なるため、確定したレース条件で最終確認が必要です。";
- document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+fact[surface]+"</b><br><b>コース形状：</b>"+detail+"<br><span class='small'>脚質への影響はコース形状からの一般的な参考情報です。当日の馬場バイアスを示すものではありません。</span>";
+ if(course==="新潟"&&surface==="芝"){
+  if(distance===1000){routeLabel="直線コース";detail="芝1000mの直線コース。コーナーを回らない特殊な設定です。";}
+  else if(distance>0){detail="内回り・外回りの設定があります。距離だけで断定せず、当該レースのJRA公式出馬表・コース案内で確認してください。内・外とも3・4コーナーはスパイラルカーブ。";}
+ }
+ if(course==="阪神"&&surface==="芝"&&distance>0){routeLabel="距離別設定の照合が必要";detail+=" 距離別の内回り・外回りはJRA公式の発走距離表で確認してください。";}
+ if((course==="京都"||course==="中山")&&surface==="芝"&&distance>0&&!routeLabel){routeLabel="公式発走距離表に該当なし";detail+=" 入力距離がJRA公式の芝発走距離一覧にあるか確認してください。";}
+ const routeText=routeLabel?"<br><b>距離別コース判定：</b>"+routeLabel:"<br><b>距離別コース判定：</b>距離を入力すると、公式資料で確認できる範囲を表示します。";
+ const distanceText=distance>0?"<br><b>入力距離：</b>"+distance+"m":"";
+ document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+fact[surface]+"</b>"+distanceText+routeText+"<br><b>コース形状：</b>"+detail+"<br><span class='small'>直線距離・高低差は競馬場の基礎値です。内外回りの数値はそれぞれの設定値です。脚質への影響は一般的な参考情報で、当日の馬場バイアスを示すものではありません。</span>";
  document.getElementById("courseOfficialLink").href=fact.url;
 }
 function loadArray(key){
