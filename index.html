@@ -12,7 +12,7 @@ h1{color:#e5bd65;font-size:25px;margin:0}
 .sub{color:#aab7c4;font-size:12px;margin-top:8px}
 .card{background:#1c2937;border:1px solid #344456;border-radius:12px;padding:16px;margin:14px 0}
 h2{font-size:17px;color:#e5bd65;margin-top:0}
-input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}
+input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}\ntextarea{display:block;min-height:64px;background:#101923;color:white;resize:vertical}
 input,select{background:#101923;color:white}
 button{background:#d5ad55;color:#17202a;font-weight:bold;border:0;cursor:pointer}
 button.secondary{background:#344456;color:white}
@@ -66,7 +66,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <textarea id="commonMemo" rows="2" placeholder="例：左回りが得意、スタートに課題"></textarea>
 <label class="small" for="raceMemo">今回のレース用メモ（この予測だけに保存）</label>
 <textarea id="raceMemo" rows="2" placeholder="例：展開が向きそう、馬体重に注目"></textarea>
-<input id="odds"
+<input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ 例：8.5">
 <input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
 <button onclick="addHorse()">馬を追加</button>
 <div class="small">現在の評価は手入力です。高いほど評価が高い設定です。自動能力評価は今後の開発項目です。</div>
