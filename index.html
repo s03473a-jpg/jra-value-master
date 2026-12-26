@@ -135,11 +135,32 @@ const courseFacts = {
  "阪神":{url:"https://www.jra.go.jp/facilities/race/hanshin/course/",芝:"内回り直線356.5m／外回り473.6m・高低差1.9m／2.4m",ダート:"直線352.7m・高低差1.6m"},
  "小倉":{url:"https://www.jra.go.jp/facilities/race/kokura/course/",芝:"直線293m・高低差3.0m",ダート:"直線291.3m・高低差2.9m"}
 };
+const courseTraits = {
+ "札幌":{芝:"大きめで丸みのあるコース。4つのコーナーは比較的ゆったり。スパイラルカーブは採用されていません。起伏は小さく、直線も短め。",ダート:"芝コースに近い丸みのあるレイアウト。直線は短めで、スパイラルカーブは採用されていません。"},
+ "函館":{芝:"コンパクトな小回り。3・4コーナーにスパイラルカーブを採用。直線はJRA全場でも最短クラスで、起伏もあります。",ダート:"コンパクトな小回り。3・4コーナーにスパイラルカーブを採用。直線は短く、高低差があります。"},
+ "福島":{芝:"JRA全場で最もコンパクトな部類。3・4コーナーはスパイラルカーブ。コース全体にアップダウンがあり、ゴール前にも上りがあります。",ダート:"コンパクトな右回り。3・4コーナーはスパイラルカーブ。全体に起伏があり、直線は短めです。"},
+ "新潟":{芝:"内回り・外回り・直線1000mの3つの形態。3・4コーナーはスパイラルカーブ。外回りは非常に大きく、直線658.7m。",ダート:"左回りで3・4コーナーはスパイラルカーブ。直線353.9mとダートでは長め。"},
+ "東京":{芝:"左回りの大きなコース。コーナーはゆったりしており、小回りではありません。直線525.9mで、直線途中に上り坂があります。",ダート:"左回りの大きなコース。コーナーはゆったり。直線501.6mとJRA最長で、ゴール前に坂があります。"},
+ "中山":{芝:"内回り・外回りがあります。内回りはコーナーがタイトな小回り。直線は短めですが、ゴール前に急坂があります。",ダート:"右回りの比較的コンパクトなコース。直線は308mで、ゴール前に急坂があります。"},
+ "中京":{芝:"左回り。3・4コーナーはスパイラルカーブ。直線412.5mで、直線入口に急坂がありタフな設定です。",ダート:"左回り。3・4コーナーはスパイラルカーブ。直線410.7mと長く、直線入口に坂があります。"},
+ "京都":{芝:"内回り・外回りがあります。3コーナー付近に名物の坂があり、外回りは大きく、内回りはコーナーがタイトです。",ダート:"右回り。直線329.1m。芝コースのような3コーナーの大きな丘はありません。"},
+ "阪神":{芝:"内回り・外回りがあります。外回りは大きくゆったり、内回りは比較的コンパクト。ゴール前に急坂があります。",ダート:"右回り。直線352.7m。ゴール前に上り坂があり、最後までスタミナが問われます。"},
+ "小倉":{芝:"平坦・小回りの特徴。3・4コーナーはスパイラルカーブ。直線は293mで平坦ですが、コース全体には起伏があります。",ダート:"右回りの小回り。直線291.3mで、コース全体に起伏があります。"}
+};
 function updateCourseProfile(){
  const course=document.getElementById("course").value;
  const surface=document.getElementById("surface").value;
+ const distance=Number(document.getElementById("distance").value)||0;
  const fact=courseFacts[course];
- document.getElementById("courseProfile").textContent=course+"・"+surface+"： "+fact[surface]+"（JRA公式コース紹介）";
+ let detail=courseTraits[course][surface];
+ if(course==="新潟"&&surface==="芝"){
+  if(distance===1000) detail="芝1000m直線コース。コーナーを回らない特殊な設定で、外枠の傾向にも注意。";
+  else if(distance>=1600&&distance!==2000&&distance!==2200&&distance!==2400) detail="芝外回りが使われる距離を含みます。外回りは大きく、直線658.7m。3・4コーナーはスパイラルカーブ。";
+  else if(distance>0) detail="芝内回り・外回りの設定があります。距離だけでコースを断定せず、レース条件の公式案内も確認してください。内・外とも3・4コーナーはスパイラルカーブ。";
+ }
+ if(course==="京都"&&surface==="芝"&&distance>0) detail += " 距離により内回り・外回りが異なるため、確定したレース条件で最終確認が必要です。";
+ if(course==="阪神"&&surface==="芝"&&distance>0) detail += " 距離により内回り・外回りが異なるため、確定したレース条件で最終確認が必要です。";
+ document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+fact[surface]+"</b><br><b>コース形状：</b>"+detail+"<br><span class='small'>脚質への影響はコース形状からの一般的な参考情報です。当日の馬場バイアスを示すものではありません。</span>";
  document.getElementById("courseOfficialLink").href=fact.url;
 }
 function loadArray(key){
@@ -273,7 +294,7 @@ function escapeHTML(s){
 document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
 document.getElementById("course").addEventListener("change",updateCourseProfile);
-document.getElementById("surface").addEventListener("change",updateCourseProfile);
+document.getElementById("surface").addEventListener("change",updateCourseProfile);\ndocument.getElementById("distance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
