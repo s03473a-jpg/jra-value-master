@@ -12,7 +12,8 @@ h1{color:#e5bd65;font-size:25px;margin:0}
 .sub{color:#aab7c4;font-size:12px;margin-top:8px}
 .card{background:#1c2937;border:1px solid #344456;border-radius:12px;padding:16px;margin:14px 0}
 h2{font-size:17px;color:#e5bd65;margin-top:0}
-input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}\ntextarea{display:block;min-height:64px;background:#101923;color:white;resize:vertical}
+input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}
+textarea{display:block;min-height:64px;background:#101923;color:white;resize:vertical}
 input,select{background:#101923;color:white}
 button{background:#d5ad55;color:#17202a;font-weight:bold;border:0;cursor:pointer}
 button.secondary{background:#344456;color:white}
@@ -294,7 +295,8 @@ function escapeHTML(s){
 document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
 document.getElementById("course").addEventListener("change",updateCourseProfile);
-document.getElementById("surface").addEventListener("change",updateCourseProfile);\ndocument.getElementById("distance").addEventListener("input",updateCourseProfile);
+document.getElementById("surface").addEventListener("change",updateCourseProfile);
+document.getElementById("distance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
