@@ -152,8 +152,13 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="card">
 <h2>データ管理</h2>
 <button class="secondary" onclick="exportData()">予測・結果をCSV保存</button>
+<button class="secondary" onclick="exportBackup()">全データをJSONバックアップ</button>
+<label class="small" for="backupFile">JSONバックアップを選択して復元（既存データと統合）</label>
+<input id="backupFile" type="file" accept=".json,application/json">
+<div id="backupStatus" class="status">JSONバックアップはこのアプリで作成したファイルに対応します。JRA公式PDFや公式ページのデータを読み込む機能ではありません。</div>
+<button id="restoreBackupButton" class="secondary" onclick="restoreBackup()" disabled>選択したバックアップを統合</button>
 <button class="secondary" onclick="clearHorses()">出走馬をクリア</button>
-<div class="small">記録はこのブラウザ内に保存されます。同じ端末・ブラウザで利用してください。ブラウザのデータ消去や端末変更で消える場合があるため、定期的にCSV保存してください。</div>
+<div class="small">記録はこのブラウザ内に保存されます。同じ端末・ブラウザで利用してください。ブラウザのデータ消去や端末変更で消える場合があるため、定期的にCSVまたはJSONでバックアップしてください。JSON復元は既存記録を残して統合します。</div>
 </div>
 
 <div class="card">
@@ -370,6 +375,64 @@ function showHistory(){
 }
 function clearHorses(){
  if(confirm("登録した出走馬を消しますか？")){horses=[];lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
+}
+let pendingBackup=null;
+function exportBackup(){
+ const payload={app:"JRA VALUE MASTER",version:1,exportedAt:new Date().toISOString(),data:{
+  predictions,history,commonMemos
+ }};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download="jra_value_master_backup.json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ document.getElementById("backupStatus").textContent="JSONバックアップを作成しました。ファイルを安全な場所にも保管してください。";
+}
+function validateBackup(data){
+ if(!data||data.app!=="JRA VALUE MASTER"||data.version!==1||!data.data||typeof data.data!=="object")return "このアプリの対応バックアップ形式ではありません。";
+ const d=data.data;
+ if(!Array.isArray(d.predictions)||!Array.isArray(d.history)||!d.commonMemos||typeof d.commonMemos!=="object"||Array.isArray(d.commonMemos))return "バックアップ内のデータ構造が正しくありません。";
+ if(d.predictions.some(p=>!p||typeof p!=="object"||typeof p.id!=="string"||!Array.isArray(p.horses)))return "予測データに不正な項目があります。";
+ if(d.history.some(x=>!x||typeof x!=="object"))return "過去の結果データに不正な項目があります。";
+ return "";
+}
+document.getElementById("backupFile").addEventListener("change",async e=>{
+ pendingBackup=null;
+ document.getElementById("restoreBackupButton").disabled=true;
+ const file=e.target.files&&e.target.files[0];
+ if(!file){document.getElementById("backupStatus").textContent="ファイルが選択されていません。";return;}
+ try{
+  const parsed=JSON.parse(await file.text());
+  const error=validateBackup(parsed);
+  if(error){document.getElementById("backupStatus").textContent=error;return;}
+  pendingBackup=parsed;
+  document.getElementById("backupStatus").textContent="確認OK：予測 "+parsed.data.predictions.length+"件／旧形式の結果 "+parsed.data.history.length+"件。復元時は既存記録を残して統合します。";
+  document.getElementById("restoreBackupButton").disabled=false;
+ }catch(err){document.getElementById("backupStatus").textContent="ファイルを読み取れません。JSON形式のバックアップを選択してください。";}
+});
+function restoreBackup(){
+ if(!pendingBackup||validateBackup(pendingBackup)){alert("有効なバックアップファイルを選択してください。");return;}
+ if(!confirm("バックアップ内の記録を現在のデータに統合します。既存データは原則として残ります。続けますか？"))return;
+ const incoming=pendingBackup.data;
+ const oldPred=predictions,oldHist=history,oldMemos=commonMemos;
+ const mergedPred=[...predictions];
+ const known=new Set(mergedPred.map(p=>p.id));
+ incoming.predictions.forEach(p=>{if(!known.has(p.id)){mergedPred.push(p);known.add(p.id);}});
+ const mergedHist=[...history];
+ const histKeys=new Set(history.map(x=>JSON.stringify(x)));
+ incoming.history.forEach(x=>{const k=JSON.stringify(x);if(!histKeys.has(k)){mergedHist.push(x);histKeys.add(k);}});
+ const mergedMemos={...commonMemos,...incoming.commonMemos};
+ if(!persist("jraPredictionsV1",mergedPred)){return;}
+ if(!persist("jraHistory",mergedHist)){
+  persist("jraPredictionsV1",oldPred);return;
+ }
+ if(!persist("jraHorseMemosV1",mergedMemos)){
+  persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);return;
+ }
+ predictions=mergedPred;history=mergedHist;commonMemos=mergedMemos;pendingBackup=null;
+ document.getElementById("backupFile").value="";
+ document.getElementById("restoreBackupButton").disabled=true;
+ document.getElementById("backupStatus").textContent="統合完了：予測 "+predictions.length+"件／旧形式の結果 "+history.length+"件。";
+ refreshPredictionSelect();showHistory();
 }
 function exportData(){
  const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
