@@ -98,6 +98,17 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <div class="card">
+<h2>JRA公式成績表PDFの取込</h2>
+<div class="small">JRA公式サイトから保存した成績表PDFを選択すると、ページごとの文字情報を抽出して確認・保存できます。外部の競馬データは使用しません。PDFの表を構造化して予測データへ反映する機能は次段階です。</div>
+<label class="small" for="jraPdfFile">JRA公式 成績表PDF</label>
+<input id="jraPdfFile" type="file" accept="application/pdf,.pdf">
+<button id="extractPdfButton" onclick="extractJraPdf()" disabled>PDFから文字情報を抽出</button>
+<div id="pdfImportStatus" class="status">PDF未選択</div>
+<div id="pdfExtractPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
+<button id="downloadPdfTextButton" class="secondary" onclick="downloadExtractedPdfText()" disabled>抽出テキストを保存</button>
+</div>
+
+<div class="card">
 <h2>JRA公式コース情報</h2>
 <div id="courseProfile" class="status">競馬場と芝・ダートを選択すると、コース形状の基礎情報を表示します。</div>
 <div class="small">直線距離・高低差などのコース構造データです。脚質有利などの馬場バイアスや勝率補正を示すものではありません。</div>
@@ -376,6 +387,75 @@ function showHistory(){
 function clearHorses(){
  if(confirm("登録した出走馬を消しますか？")){horses=[];lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
 }
+
+let selectedJraPdf=null;
+let extractedJraPdfText="";
+document.getElementById("jraPdfFile").addEventListener("change",e=>{
+ selectedJraPdf=e.target.files&&e.target.files[0]||null;
+ extractedJraPdfText="";
+ document.getElementById("extractPdfButton").disabled=!selectedJraPdf;
+ document.getElementById("downloadPdfTextButton").disabled=true;
+ document.getElementById("pdfExtractPreview").style.display="none";
+ document.getElementById("pdfImportStatus").textContent=selectedJraPdf?
+  "選択済み："+selectedJraPdf.name+"（"+(selectedJraPdf.size/1024/1024).toFixed(2)+" MB）。JRA公式サイトから取得したPDFであることを確認してください。":"PDF未選択";
+});
+async function loadPdfJs(){
+ if(window.pdfjsLib)return window.pdfjsLib;
+ if(window.__pdfJsLoading)return window.__pdfJsLoading;
+ window.__pdfJsLoading=new Promise((resolve,reject)=>{
+  const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  s.onload=()=>{if(!window.pdfjsLib){reject(new Error("PDF解析ライブラリを読み込めませんでした。"));return;}resolve(window.pdfjsLib);};
+  s.onerror=()=>reject(new Error("PDF解析ライブラリの読み込みに失敗しました。インターネット接続を確認してください。"));
+  document.head.appendChild(s);
+ });
+ return window.__pdfJsLoading;
+}
+async function extractJraPdf(){
+ if(!selectedJraPdf)return;
+ const status=document.getElementById("pdfImportStatus");
+ const button=document.getElementById("extractPdfButton");
+ if(selectedJraPdf.size>30*1024*1024){status.textContent="ファイルが30MBを超えています。小さいPDFを選択してください。";return;}
+ button.disabled=true;status.textContent="PDFを解析しています…";
+ try{
+  const pdfjs=await loadPdfJs();
+  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const bytes=await selectedJraPdf.arrayBuffer();
+  const pdf=await pdfjs.getDocument({data:bytes}).promise;
+  if(pdf.numPages>250)throw new Error("250ページを超えるPDFは一度に処理できません。");
+  const pages=[];
+  for(let n=1;n<=pdf.numPages;n++){
+   status.textContent="PDFを解析しています… "+n+" / "+pdf.numPages+" ページ";
+   const page=await pdf.getPage(n);
+   const tc=await page.getTextContent();
+   const lines=[];let currentY=null;let line="";
+   for(const item of tc.items){
+    if(!item.str)continue;
+    const y=Math.round(item.transform[5]);
+    if(currentY!==null&&Math.abs(y-currentY)>3){if(line.trim())lines.push(line.trim());line="";}
+    currentY=y;line+=item.str+(item.hasEOL?" ":"");
+   }
+   if(line.trim())lines.push(line.trim());
+   pages.push("===== "+n+"ページ =====\n"+lines.join("\n"));
+  }
+  extractedJraPdfText="ファイル名："+selectedJraPdf.name+"\nページ数："+pdf.numPages+"\n抽出日時："+new Date().toLocaleString("ja-JP")+"\n\n"+pages.join("\n\n");
+  const preview=document.getElementById("pdfExtractPreview");
+  preview.textContent=extractedJraPdfText.slice(0,18000)+(extractedJraPdfText.length>18000?"\n\n…プレビューは18,000文字まで。保存ファイルには全文が含まれます。":"");
+  preview.style.display="block";
+  document.getElementById("downloadPdfTextButton").disabled=false;
+  status.textContent="抽出完了："+pdf.numPages+"ページ／"+extractedJraPdfText.length.toLocaleString()+"文字。内容を確認してテキスト保存できます。";
+ }catch(err){
+  status.textContent="抽出できませんでした："+(err&&err.message?err.message:"PDF解析エラー");
+ }finally{button.disabled=!selectedJraPdf;}
+}
+function downloadExtractedPdfText(){
+ if(!extractedJraPdfText)return;
+ const blob=new Blob(["\\uFEFF",extractedJraPdfText],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");
+ a.href=url;a.download="jra_official_result_extracted.txt";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 let pendingBackup=null;
 function exportBackup(){
  const payload={app:"JRA VALUE MASTER",version:1,exportedAt:new Date().toISOString(),data:{
