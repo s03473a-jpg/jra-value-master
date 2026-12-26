@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -15,13 +14,15 @@ h1{color:#e5bd65;font-size:25px;margin:0}
 h2{font-size:17px;color:#e5bd65;margin-top:0}
 input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}
 input,select{background:#101923;color:white}
-button{background:#d5ad55;color:#17202a;font-weight:bold;border:0}
+button{background:#d5ad55;color:#17202a;font-weight:bold;border:0;cursor:pointer}
 button.secondary{background:#344456;color:white}
+button:disabled{opacity:.45;cursor:not-allowed}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 .good{color:#7fe0a2;font-weight:bold}
 .bad{color:#ff9292}
-.small{font-size:12px;color:#aab7c4;line-height:1.6}
+.small{font-size:12px;color:#aab7c4;line-height:1.7}
+.status{padding:8px;border-radius:7px;background:#101923;margin:8px 0;font-size:12px;color:#c5d0da}
 </style>
 </head>
 <body>
@@ -32,12 +33,20 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 
 <div class="card">
 <h2>レース情報</h2>
-<input id="race" placeholder="例：中山11R 有馬記念">
+<label class="small" for="raceDate">開催日</label>
+<input id="raceDate" type="date">
+<input id="race" placeholder="例：11R 有馬記念">
+<label class="small" for="course">競馬場</label>
 <select id="course">
 <option>札幌</option><option>函館</option><option>福島</option>
 <option>新潟</option><option>東京</option><option>中山</option>
 <option>中京</option><option>京都</option><option>阪神</option>
 <option>小倉</option>
+</select>
+<input id="distance" type="number" min="1000" max="5000" step="100" placeholder="距離（m） 例：2000">
+<label class="small" for="going">馬場状態</label>
+<select id="going">
+<option>良</option><option>稍重</option><option>重</option><option>不良</option>
 </select>
 </div>
 
@@ -47,58 +56,91 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ">
 <input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
 <button onclick="addHorse()">馬を追加</button>
-<div class="small">馬の評価は自分の予想で入力してください。高いほど評価が高い設定です。</div>
+<div class="small">現在の評価は手入力です。高いほど評価が高い設定です。自動能力評価は今後の開発項目です。</div>
 </div>
 
 <div class="card">
 <h2>出走馬一覧・期待値予測</h2>
 <div id="results">馬を登録してください。</div>
 <button onclick="calculate()">勝率・期待値を計算</button>
+<button id="savePredictionButton" onclick="savePrediction()" disabled>この予測を保存</button>
+<div id="predictionStatus" class="status">計算後に予測を保存できます。</div>
 </div>
 
 <div class="card">
-<h2>レース結果を記録</h2>
-<input id="winner" placeholder="1着馬名">
-<button onclick="saveResult()">結果を保存</button>
+<h2>保存した予測にレース結果を記録</h2>
+<div class="small">先に保存済みのレースを選び、そのレースの1着馬を選択してください。</div>
+<select id="predictionSelect" onchange="updateWinnerOptions()">
+<option value="">未結果の予測はありません</option>
+</select>
+<select id="winnerSelect" disabled>
+<option value="">先に予測を選択してください</option>
+</select>
+<button id="saveResultButton" onclick="saveResult()" disabled>このレースの結果を保存</button>
+<div id="resultStatus" class="status">結果を記録すると、予測との照合ができます。</div>
+</div>
+
+<div class="card">
+<h2>予測・結果の記録</h2>
 <div id="history" class="small"></div>
 </div>
 
 <div class="card">
 <h2>データ管理</h2>
-<button class="secondary" onclick="exportData()">記録をCSV保存</button>
+<button class="secondary" onclick="exportData()">予測・結果をCSV保存</button>
 <button class="secondary" onclick="clearHorses()">出走馬をクリア</button>
-<div class="small">記録はこのブラウザ内に保存されます。同じ端末・ブラウザで利用してください。</div>
+<div class="small">記録はこのブラウザ内に保存されます。同じ端末・ブラウザで利用してください。ブラウザのデータ消去や端末変更で消える場合があるため、定期的にCSV保存してください。</div>
 </div>
 
 <div class="card">
 <h2>現在の機能について</h2>
 <div class="small">
-・勝率は入力した評価をもとにした簡易推定です。<br>
-・期待値＝推定勝率×単勝オッズです。1.0超が理論上のプラス期待値です。<br>
-・JRA公式データの自動取得、馬場バイアスの自動分析、機械学習はまだ未実装です。<br>
+・勝率は入力した評価をもとにした簡易推定です。実際の競走能力を学習した勝率ではありません。<br>
+・期待値＝推定勝率×入力オッズです。1.0超は、この簡易推定上の数値です。<br>
+・予測保存と結果照合に対応しました。現時点では、結果を使った自動学習・モデル更新はまだ行いません。<br>
+・JRA公式データの自動取得、馬場バイアス分析、お宝馬スカウターは今後の開発項目です。<br>
 ・予測結果は的中や利益を保証しません。
 </div>
 </div>
 
 <script>
 let horses=[];
-let history=JSON.parse(localStorage.getItem("jraHistory")||"[]");
+let predictions=loadArray("jraPredictionsV1");
+let history=loadArray("jraHistory");
+let lastCalculated=false;
 
+function loadArray(key){
+ try{
+  const value=JSON.parse(localStorage.getItem(key)||"[]");
+  return Array.isArray(value)?value:[];
+ }catch(e){return [];}
+}
+function persist(key,value){
+ try{
+  localStorage.setItem(key,JSON.stringify(value));
+  return true;
+ }catch(e){
+  alert("端末内への保存に失敗しました。ブラウザの空き容量や設定を確認してください。");
+  return false;
+ }
+}
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
  const odds=Number(document.getElementById("odds").value);
  const rating=Number(document.getElementById("rating").value);
- if(!name||odds<=0||rating<1||rating>100){
-  alert("馬名・オッズ・評価を正しく入力してください");
-  return;
+ if(!name||!Number.isFinite(odds)||odds<=0||!Number.isFinite(rating)||rating<1||rating>100){
+  alert("馬名・オッズ・評価を正しく入力してください");return;
  }
+ if(horses.some(h=>h.name===name)){alert("同じ馬名が登録されています。");return;}
  horses.push({name,odds,rating});
  document.getElementById("horse").value="";
  document.getElementById("odds").value="";
  document.getElementById("rating").value="";
+ lastCalculated=false;
+ document.getElementById("savePredictionButton").disabled=true;
+ document.getElementById("predictionStatus").textContent="出走馬を変更しました。もう一度計算してください。";
  showHorses();
 }
-
 function calculate(){
  if(!horses.length){alert("先に馬を登録してください");return;}
  const total=horses.reduce((s,h)=>s+Math.exp(h.rating/15),0);
@@ -106,49 +148,91 @@ function calculate(){
   const probability=Math.exp(h.rating/15)/total;
   return {...h,probability,ev:probability*h.odds};
  });
+ lastCalculated=true;
+ document.getElementById("savePredictionButton").disabled=false;
+ document.getElementById("predictionStatus").textContent="計算済みです。内容を確認して「この予測を保存」を押してください。";
  showHorses();
 }
-
 function showHorses(){
  const box=document.getElementById("results");
  if(!horses.length){box.textContent="馬を登録してください。";return;}
  box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th></tr>"+
- horses.map(h=>`<tr><td>${escapeHTML(h.name)}</td><td>${h.odds}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
+ horses.map(h=>`<tr><td>${escapeHTML(h.name)}</td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
 }
-
-function saveResult(){
- const winner=document.getElementById("winner").value.trim();
- if(!winner){alert("1着馬名を入力してください");return;}
- history.unshift({race:document.getElementById("race").value,course:document.getElementById("course").value,winner,date:new Date().toLocaleString("ja-JP")});
- localStorage.setItem("jraHistory",JSON.stringify(history));
- document.getElementById("winner").value="";
+function savePrediction(){
+ if(!lastCalculated||!horses.length){alert("先に勝率・期待値を計算してください。");return;}
+ const race=document.getElementById("race").value.trim();
+ const date=document.getElementById("raceDate").value;
+ const distance=Number(document.getElementById("distance").value)||null;
+ if(!race){alert("レース名を入力してください。");return;}
+ const now=new Date();
+ const item={
+  id:"p"+now.getTime()+"_"+Math.random().toString(36).slice(2,8),
+  savedAt:now.toISOString(),date,race,course:document.getElementById("course").value,
+  distance,going:document.getElementById("going").value,
+  method:"manual-rating-softmax-v1",
+  horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev})),
+  winner:null,resultAt:null
+ };
+ predictions.unshift(item);
+ if(!persist("jraPredictionsV1",predictions)){predictions.shift();return;}
+ document.getElementById("predictionStatus").textContent="予測を保存しました。保存後の予測内容は固定され、あとから結果と照合できます。";
+ refreshPredictionSelect();
  showHistory();
 }
-
+function refreshPredictionSelect(){
+ const select=document.getElementById("predictionSelect");
+ const pending=predictions.filter(p=>!p.winner);
+ select.innerHTML=pending.length?pending.map(p=>`<option value="${escapeHTML(p.id)}">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}｜${escapeHTML(p.race)}</option>`).join(""):'<option value="">未結果の予測はありません</option>';
+ select.disabled=!pending.length;
+ updateWinnerOptions();
+}
+function updateWinnerOptions(){
+ const id=document.getElementById("predictionSelect").value;
+ const p=predictions.find(x=>x.id===id);
+ const winner=document.getElementById("winnerSelect");
+ if(!p){winner.innerHTML='<option value="">先に予測を選択してください</option>';winner.disabled=true;document.getElementById("saveResultButton").disabled=true;return;}
+ winner.innerHTML='<option value="">1着馬を選択</option>'+p.horses.map(h=>`<option value="${escapeHTML(h.name)}">${escapeHTML(h.name)}</option>`).join("");
+ winner.disabled=false;
+ document.getElementById("saveResultButton").disabled=false;
+}
+function saveResult(){
+ const id=document.getElementById("predictionSelect").value;
+ const winner=document.getElementById("winnerSelect").value;
+ const p=predictions.find(x=>x.id===id);
+ if(!p||!winner){alert("対象レースと1着馬を選択してください。");return;}
+ p.winner=winner;p.resultAt=new Date().toISOString();
+ if(!persist("jraPredictionsV1",predictions)){p.winner=null;p.resultAt=null;return;}
+ document.getElementById("resultStatus").textContent="結果を保存しました。予測との照合記録に追加されました。";
+ refreshPredictionSelect();showHistory();
+}
 function showHistory(){
- document.getElementById("history").innerHTML=history.length?
- history.slice(0,30).map(x=>`${escapeHTML(x.date)}｜${escapeHTML(x.race||"レース名なし")}｜1着 ${escapeHTML(x.winner)}`).join("<br>"):
- "まだ記録はありません。";
+ const box=document.getElementById("history");
+ if(!predictions.length&&!history.length){box.textContent="まだ予測記録はありません。";return;}
+ const recent=predictions.slice(0,30).map(p=>{
+  const winner=p.winner?"1着 "+escapeHTML(p.winner):"結果未入力";
+  const top=[...p.horses].sort((a,b)=>b.probability-a.probability)[0];
+  const correct=p.winner&&top? (top.name===p.winner?"｜最上位予測が的中":"｜最上位予測は不的中"):"";
+  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}｜${escapeHTML(p.race)}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span></div>`;
+ }).join("");
+ const old=history.length?'<div class="small">以前の結果記録（予測との照合なし）</div>'+history.slice(0,10).map(x=>`<div class="status">${escapeHTML(x.date||"")}｜${escapeHTML(x.race||"レース名なし")}｜1着 ${escapeHTML(x.winner||"")}</div>`).join(""):"";
+ box.innerHTML=recent+old;
 }
-
 function clearHorses(){
- if(confirm("登録した出走馬を消しますか？")){horses=[];showHorses();}
+ if(confirm("登録した出走馬を消しますか？")){horses=[];lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
 }
-
 function exportData(){
- const rows=[["日付","レース","競馬場","1着馬"],...history.map(x=>[x.date,x.race,x.course,x.winner])];
- const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");
- const a=document.createElement("a");
- a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
- a.download="jra_history.csv";a.click();
- URL.revokeObjectURL(a.href);
+ const rows=[["開催日","競馬場","レース","距離(m)","馬場","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","1着馬","結果","計算方式"]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.race,p.distance||"",p.going,p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+ const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
 }
-
 function escapeHTML(s){
- return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-showHorses();
-showHistory();
+document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
+showHorses();refreshPredictionSelect();showHistory();
 </script>
 </body>
 </html>
