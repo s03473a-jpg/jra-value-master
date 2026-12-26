@@ -14,7 +14,9 @@ h1{color:#e5bd65;font-size:25px;margin:0}
 h2{font-size:17px;color:#e5bd65;margin-top:0}
 input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #526477;font-size:16px}
 textarea{display:block;min-height:64px;background:#101923;color:white;resize:vertical}
-input,select{background:#101923;color:white}\n.distance-select{min-height:54px;font-size:18px;font-weight:bold;cursor:pointer;padding:14px;}\n#customDistance{min-height:50px;font-size:18px;}
+input,select{background:#101923;color:white}
+.distance-select{min-height:54px;font-size:18px;font-weight:bold;cursor:pointer;padding:14px;}
+#customDistance{min-height:50px;font-size:18px;}
 button{background:#d5ad55;color:#17202a;font-weight:bold;border:0;cursor:pointer}
 button.secondary{background:#344456;color:white}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -98,6 +100,12 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <textarea id="raceMemo" rows="2" placeholder="例：展開が向きそう、馬体重に注目"></textarea>
 <input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ 例：8.5">
 <input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
+<label class="small" for="sire">父（種牡馬）</label>
+<input id="sire" placeholder="父の馬名（分かる場合）">
+<label class="small" for="damsire">母父</label>
+<input id="damsire" placeholder="母父の馬名（分かる場合）">
+<label class="small" for="blinkers">今回のブリンカー</label>
+<select id="blinkers"><option value="unknown">未確認</option><option value="first">初ブリンカー</option><option value="continued">ブリンカー継続</option><option value="removed">ブリンカー外す</option><option value="none">着用なし</option></select>
 <button onclick="addHorse()">馬を追加</button>
 <div class="small">現在の評価は手入力です。高いほど評価が高い設定です。自動能力評価は今後の開発項目です。</div>
 </div>
@@ -141,7 +149,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 ・勝率は入力した評価をもとにした簡易推定です。実際の競走能力を学習した勝率ではありません。<br>
 ・期待値＝推定勝率×入力オッズです。1.0超は、この簡易推定上の数値です。<br>
 ・予測保存と結果照合、馬ごとの共通メモ・レースごとのメモ保存に対応しました。現時点では、結果を使った自動学習・モデル更新はまだ行いません。<br>
-・JRA公式コース紹介の基礎情報を表示します。コース傾向の統計分析、公式データの自動取得、お宝馬スカウターは今後の開発項目です。<br>
+・JRA公式コース紹介の基礎情報を表示します。コース傾向の統計分析、公式データの自動取得、お宝馬スカウターは今後の開発項目です。<br>・父・母父・ブリンカー情報は予測時点の記録に対応しました。血統別・馬具変更別の成績集計と適性判定は未実装です。<br>
 ・予測結果は的中や利益を保証しません。
 </div>
 </div>
@@ -252,13 +260,19 @@ function addHorse(){
  if(horses.some(h=>h.name===name)){alert("同じ馬名が登録されています。");return;}
  const commonMemo=document.getElementById("commonMemo").value.trim();
  const raceMemo=document.getElementById("raceMemo").value.trim();
+ const sire=document.getElementById("sire").value.trim();
+ const damsire=document.getElementById("damsire").value.trim();
+ const blinkers=document.getElementById("blinkers").value;
  if(commonMemo){commonMemos[name]=commonMemo;if(!persist("jraHorseMemosV1",commonMemos))return;}
- horses.push({name,odds,rating,commonMemo:commonMemos[name]||"",raceMemo});
+ horses.push({name,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers});
  document.getElementById("horse").value="";
  document.getElementById("commonMemo").value="";
  document.getElementById("raceMemo").value="";
  document.getElementById("odds").value="";
  document.getElementById("rating").value="";
+ document.getElementById("sire").value="";
+ document.getElementById("damsire").value="";
+ document.getElementById("blinkers").value="unknown";
  lastCalculated=false;
  document.getElementById("savePredictionButton").disabled=true;
  document.getElementById("predictionStatus").textContent="出走馬を変更しました。もう一度計算してください。";
@@ -294,7 +308,7 @@ function savePrediction(){
   savedAt:now.toISOString(),date,race,course:document.getElementById("course").value,
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
   method:"manual-rating-softmax-v1",
-  horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||""})),
+  horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
   winner:null,resultAt:null
  };
  predictions.unshift(item);
@@ -345,8 +359,8 @@ function clearHorses(){
  if(confirm("登録した出走馬を消しますか？")){horses=[];lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
 }
 function exportData(){
- const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","1着馬","結果","計算方式"]];
- predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+ const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
