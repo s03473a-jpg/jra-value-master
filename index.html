@@ -181,6 +181,10 @@ const courseRouteByDistance = {
  "京都":{芝:{1100:"内回り",1200:"内回り",1400:"内回り・外回り（両設定）",1600:"内回り・外回り（両設定）",1800:"外回り",2000:"内回り・外回り（両設定）",2200:"外回り",2400:"外回り",3000:"外回り",3200:"外回り"}},
  "中山":{芝:{1200:"外回り",1600:"外回り",1800:"内回り",2000:"内回り",2200:"外回り",2500:"内回り",2600:"外回り",3200:"内回り・外回り（両設定）",3600:"内回り",4000:"外回り"}}
 };
+function getSelectedDistance(){
+ const selected=document.getElementById("distance").value;
+ return selected==="other"?(Number(document.getElementById("customDistance").value)||0):(Number(selected)||0);
+}
 function updateCourseProfile(){
  const course=document.getElementById("course").value;
  const surface=document.getElementById("surface").value;
@@ -336,7 +340,13 @@ document.getElementById("horse").addEventListener("change",()=>{const n=document
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
 document.getElementById("course").addEventListener("change",updateCourseProfile);
 document.getElementById("surface").addEventListener("change",updateCourseProfile);
-document.getElementById("distance").addEventListener("change",()=>{\n const custom=document.getElementById("customDistance");\n custom.style.display=document.getElementById("distance").value==="other"?"block":"none";\n if(document.getElementById("distance").value!=="other")custom.value="";\n updateCourseProfile();\n});\ndocument.getElementById("customDistance").addEventListener("input",updateCourseProfile);
+document.getElementById("distance").addEventListener("change",()=>{
+ const custom=document.getElementById("customDistance");
+ custom.style.display=document.getElementById("distance").value==="other"?"block":"none";
+ if(document.getElementById("distance").value!=="other")custom.value="";
+ updateCourseProfile();
+});
+document.getElementById("customDistance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
