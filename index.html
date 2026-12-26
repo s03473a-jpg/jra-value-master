@@ -106,6 +106,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div id="pdfImportStatus" class="status">PDF未選択</div>
 <div id="pdfExtractPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
 <button id="downloadPdfTextButton" class="secondary" onclick="downloadExtractedPdfText()" disabled>抽出テキストを保存</button>
+<button id="analyzePdfButton" class="secondary" onclick="analyzeJraPdfText()" disabled>成績項目の候補を整理</button>
+<div id="pdfAnalysisStatus" class="status">文字抽出後に、項目候補を確認できます。予測データへは自動登録しません。</div>
+<div id="pdfAnalysisPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
 </div>
 
 <div class="card">
@@ -395,6 +398,9 @@ document.getElementById("jraPdfFile").addEventListener("change",e=>{
  extractedJraPdfText="";
  document.getElementById("extractPdfButton").disabled=!selectedJraPdf;
  document.getElementById("downloadPdfTextButton").disabled=true;
+ document.getElementById("analyzePdfButton").disabled=true;
+ document.getElementById("pdfAnalysisPreview").style.display="none";
+ document.getElementById("pdfAnalysisStatus").textContent="文字抽出後に、項目候補を確認できます。予測データへは自動登録しません。";
  document.getElementById("pdfExtractPreview").style.display="none";
  document.getElementById("pdfImportStatus").textContent=selectedJraPdf?
   "選択済み："+selectedJraPdf.name+"（"+(selectedJraPdf.size/1024/1024).toFixed(2)+" MB）。JRA公式サイトから取得したPDFであることを確認してください。":"PDF未選択";
@@ -428,14 +434,26 @@ async function extractJraPdf(){
    status.textContent="PDFを解析しています… "+n+" / "+pdf.numPages+" ページ";
    const page=await pdf.getPage(n);
    const tc=await page.getTextContent();
-   const lines=[];let currentY=null;let line="";
-   for(const item of tc.items){
-    if(!item.str)continue;
-    const y=Math.round(item.transform[5]);
-    if(currentY!==null&&Math.abs(y-currentY)>3){if(line.trim())lines.push(line.trim());line="";}
-    currentY=y;line+=item.str+(item.hasEOL?" ":"");
+   // PDFの描画順ではなく座標で行を再構成し、列の混線を減らす。
+   const positioned=tc.items.filter(item=>item.str&&item.str.trim()).map(item=>({
+    text:item.str,x:item.transform[4],y:item.transform[5],w:item.width||0
+   })).sort((a,b)=>b.y-a.y||a.x-b.x);
+   const grouped=[];
+   for(const item of positioned){
+    let line=grouped.find(row=>Math.abs(row.y-item.y)<=2.5);
+    if(!line){line={y:item.y,items:[]};grouped.push(line);}
+    line.items.push(item);
    }
-   if(line.trim())lines.push(line.trim());
+   const lines=grouped.sort((a,b)=>b.y-a.y).map(row=>{
+    row.items.sort((a,b)=>a.x-b.x);
+    let out="",lastRight=null;
+    for(const item of row.items){
+     if(lastRight!==null&&item.x-lastRight>5)out+=" ";
+     out+=item.text;
+     lastRight=Math.max(lastRight??item.x,item.x+item.w);
+    }
+    return out.trim();
+   }).filter(Boolean);
    pages.push("===== "+n+"ページ =====\n"+lines.join("\n"));
   }
   extractedJraPdfText="ファイル名："+selectedJraPdf.name+"\nページ数："+pdf.numPages+"\n抽出日時："+new Date().toLocaleString("ja-JP")+"\n\n"+pages.join("\n\n");
@@ -443,10 +461,33 @@ async function extractJraPdf(){
   preview.textContent=extractedJraPdfText.slice(0,18000)+(extractedJraPdfText.length>18000?"\n\n…プレビューは18,000文字まで。保存ファイルには全文が含まれます。":"");
   preview.style.display="block";
   document.getElementById("downloadPdfTextButton").disabled=false;
+  document.getElementById("analyzePdfButton").disabled=false;
+  document.getElementById("pdfAnalysisStatus").textContent="項目候補は未整理です。「成績項目の候補を整理」を押して確認してください。";
+  document.getElementById("pdfAnalysisPreview").style.display="none";
   status.textContent="抽出完了："+pdf.numPages+"ページ／"+extractedJraPdfText.length.toLocaleString()+"文字。内容を確認してテキスト保存できます。";
  }catch(err){
   status.textContent="抽出できませんでした："+(err&&err.message?err.message:"PDF解析エラー");
  }finally{button.disabled=!selectedJraPdf;}
+}
+function analyzeJraPdfText(){
+ if(!extractedJraPdfText)return;
+ const lines=extractedJraPdfText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const labels=[
+  ["着順",/着順|\b順位\b/],["馬名",/馬名/],["騎手",/騎手/],
+  ["タイム",/タイム|走破時計/],["単勝",/単勝/],["人気",/人気/],["馬体重",/馬体重/],
+  ["通過順位",/通過順位|コーナー通過/],["上がり",/上り|上がり/],["調教師",/調教師/]
+ ];
+ const found=[];
+ for(const [name,re] of labels){
+  const hits=lines.filter(line=>re.test(line)).slice(0,8);
+  if(hits.length)found.push("【"+name+"に関係する行】\n"+hits.join("\n"));
+ }
+ const rowLike=lines.filter(line=>/^(?:\d{1,2}|取消|除外|中止|失格)\s+[\d\-]+/.test(line)).slice(0,80);
+ if(rowLike.length)found.push("【成績表の行候補（列の対応は未判定）】\n"+rowLike.join("\n"));
+ const out=found.length?found.join("\n\n"):"項目名や成績行の候補を検出できませんでした。PDFのレイアウト、文字情報の有無を確認してください。";
+ document.getElementById("pdfAnalysisPreview").textContent=out+"\n\n注意：これは文字列検索による候補表示です。列位置・馬名・数値の対応を検証していないため、予測や保存データには反映しません。";
+ document.getElementById("pdfAnalysisPreview").style.display="block";
+ document.getElementById("pdfAnalysisStatus").textContent="候補整理完了。誤認防止のため自動登録は行っていません。";
 }
 function downloadExtractedPdfText(){
  if(!extractedJraPdfText)return;
