@@ -141,6 +141,10 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <textarea id="commonMemo" rows="2" placeholder="例：左回りが得意、スタートに課題"></textarea>
 <label class="small" for="raceMemo">今回のレース用メモ（この予測だけに保存）</label>
 <textarea id="raceMemo" rows="2" placeholder="例：展開が向きそう、馬体重に注目"></textarea>
+<label class="small" for="horseNumber">馬番</label>
+<input id="horseNumber" type="number" min="1" max="18" step="1" placeholder="馬番（例：5）">
+<label class="small" for="runningStyle">脚質（現時点の想定）</label>
+<select id="runningStyle"><option value="unknown">未確認</option><option value="逃げ">逃げ</option><option value="先行">先行</option><option value="差し">差し</option><option value="追込">追込</option><option value="自在">自在</option></select>
 <input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ 例：8.5">
 <input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
 <label class="small" for="sire">父（種牡馬）</label>
@@ -310,6 +314,8 @@ function persist(key,value){
 }
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
+ const horseNumber=Number(document.getElementById("horseNumber").value)||null;
+ const runningStyle=document.getElementById("runningStyle").value;
  const odds=Number(document.getElementById("odds").value);
  const rating=Number(document.getElementById("rating").value);
  if(!name||!Number.isFinite(odds)||odds<=0||!Number.isFinite(rating)||rating<1||rating>100){
@@ -322,8 +328,10 @@ function addHorse(){
  const damsire=document.getElementById("damsire").value.trim();
  const blinkers=document.getElementById("blinkers").value;
  if(commonMemo){commonMemos[name]=commonMemo;if(!persist("jraHorseMemosV1",commonMemos))return;}
- horses.push({name,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers});
+ horses.push({name,horseNumber,runningStyle,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers});
  document.getElementById("horse").value="";
+ document.getElementById("horseNumber").value="";
+ document.getElementById("runningStyle").value="unknown";
  document.getElementById("commonMemo").value="";
  document.getElementById("raceMemo").value="";
  document.getElementById("odds").value="";
@@ -352,7 +360,7 @@ function showHorses(){
  const box=document.getElementById("results");
  if(!horses.length){box.textContent="馬を登録してください。";return;}
  box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th></tr>"+
- horses.map(h=>`<tr><td>${escapeHTML(h.name)}<div class="small">${h.commonMemo?"共通メモあり ":""}${h.raceMemo?"今回メモあり":""}</div></td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
+ horses.map(h=>`<tr><td>${h.horseNumber? h.horseNumber+"番 ":""}${escapeHTML(h.name)}<div class="small">${escapeHTML(h.runningStyle||"未確認")} ${h.commonMemo?"・共通メモあり ":""}${h.raceMemo?"・今回メモあり":""}</div></td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
 }
 function savePrediction(){
  if(!lastCalculated||!horses.length){alert("先に勝率・期待値を計算してください。");return;}
@@ -367,7 +375,7 @@ function savePrediction(){
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
   previousCourseLayout:document.getElementById("previousCourseLayout").value||null,courseLayout:document.getElementById("courseLayout").value||null,
   method:"manual-rating-softmax-v1",
-  horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
+  horses:horses.map(h=>({name:h.name,horseNumber:h.horseNumber||null,runningStyle:h.runningStyle||"unknown",odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
   winner:null,resultAt:null
  };
  predictions.unshift(item);
@@ -584,8 +592,8 @@ function restoreBackup(){
  refreshPredictionSelect();showHistory();
 }
 function exportData(){
- const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
- predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+ const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","予測保存日時","馬番","馬名","脚質","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.savedAt,h.horseNumber||"",h.name,h.runningStyle||"未確認",h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
