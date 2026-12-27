@@ -98,8 +98,14 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <div class="card">
+<h2>netkeiba データ参照（個人分析用）</h2>
+<a class="source-link" href="https://db.netkeiba.com/" target="_blank" rel="noopener">netkeiba データベースを開く</a>
+<div class="small">コーナー通過順位・ラップタイムなど、JRA公式情報を補う候補データの確認に使います。現在は参照リンクのみで、自動取得・自動保存は未実装です。netkeibaの利用規約と公式FAQに従い、取得データをGitHubや公開ページへ転載・再配布しません。個人用の分析に限り、利用条件を確認した方法で取り扱います。</div>
+</div>
+
+<div class="card">
 <h2>JRA公式成績表PDFの取込</h2>
-<div class="small">JRA公式サイトから保存した成績表PDFを選択すると、ページごとの文字情報を抽出して確認・保存できます。外部の競馬データは使用しません。PDFの表を構造化して予測データへ反映する機能は次段階です。</div>
+<div class="small">JRA公式サイトから保存した成績表PDFを選択すると、ページごとの文字情報を抽出して確認・保存できます。現時点ではJRA公式PDFのみを対象にし、netkeibaデータの取込とは分けています。PDFの表を構造化して予測データへ反映する機能は次段階です。</div>
 <label class="small" for="jraPdfFile">JRA公式 成績表PDF</label>
 <input id="jraPdfFile" type="file" accept="application/pdf,.pdf">
 <button id="extractPdfButton" onclick="extractJraPdf()" disabled>PDFから文字情報を抽出</button>
