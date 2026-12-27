@@ -79,6 +79,15 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <option value="other">その他（手入力）</option>
 </select>
 <input id="customDistance" type="number" min="1000" max="5000" step="50" inputmode="numeric" placeholder="距離を入力（m）" style="display:none">
+<div class="status" style="margin-top:12px">
+<b>芝コースの使用コース（A・B・C・D）</b>
+<label class="small" for="previousCourseLayout">前回・比較対象のコース</label>
+<select id="previousCourseLayout"><option value="">未確認</option><option value="A">Aコース</option><option value="B">Bコース</option><option value="C">Cコース</option><option value="D">Dコース</option><option value="対象外">対象外（ダート等）</option></select>
+<label class="small" for="courseLayout">今回のコース</label>
+<select id="courseLayout"><option value="">未確認</option><option value="A">Aコース</option><option value="B">Bコース</option><option value="C">Cコース</option><option value="D">Dコース</option><option value="対象外">対象外（ダート等）</option></select>
+<div id="courseChangeStatus" class="status">前回と今回のコースを選ぶと、コース替わりを表示します。</div>
+<div class="small">A〜Dの使用区分は開催・競馬場・芝コースごとに公式発表を確認して入力してください。自動判定ではありません。未確認のままでも予測を保存できます。</div>
+</div>
 <label class="small" for="going">馬場状態</label>
 <select id="going">
 <option>良</option><option>稍重</option><option>重</option><option>不良</option>
@@ -232,6 +241,16 @@ function getSelectedDistance(){
  const selected=document.getElementById("distance").value;
  return selected==="other"?(Number(document.getElementById("customDistance").value)||0):(Number(selected)||0);
 }
+function updateCourseChangeStatus(){
+ const surface=document.getElementById("surface").value;
+ const prev=document.getElementById("previousCourseLayout").value;
+ const current=document.getElementById("courseLayout").value;
+ const box=document.getElementById("courseChangeStatus");
+ if(surface==="ダート"){box.textContent="ダートを選択中です。芝のA〜Dコース替わりは対象外として扱います。";return;}
+ if(!prev||!current){box.textContent="前回："+(prev?prev+"コース":"未確認")+" → 今回："+(current?current+"コース":"未確認")+"。公式発表を確認して選択してください。";return;}
+ if(prev==="対象外"||current==="対象外"){box.textContent="前回："+prev+" → 今回："+current+"。芝コース替わりの比較対象外です。";return;}
+ box.textContent=prev+"コース → "+current+"コース："+(prev===current?"コース替わりなし":"コース替わりあり。柵位置の違いを考慮して過去成績を比較します。");
+}
 function updateCourseProfile(){
  const course=document.getElementById("course").value;
  const surface=document.getElementById("surface").value;
@@ -346,6 +365,7 @@ function savePrediction(){
   id:"p"+now.getTime()+"_"+Math.random().toString(36).slice(2,8),
   savedAt:now.toISOString(),date,race,course:document.getElementById("course").value,
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
+  previousCourseLayout:document.getElementById("previousCourseLayout").value||null,courseLayout:document.getElementById("courseLayout").value||null,
   method:"manual-rating-softmax-v1",
   horses:horses.map(h=>({name:h.name,odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
   winner:null,resultAt:null
@@ -389,7 +409,8 @@ function showHistory(){
   const winner=p.winner?"1着 "+escapeHTML(p.winner):"結果未入力";
   const top=[...p.horses].sort((a,b)=>b.probability-a.probability)[0];
   const correct=p.winner&&top? (top.name===p.winner?"｜最上位予測が的中":"｜最上位予測は不的中"):"";
-  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}・${escapeHTML(p.surface||"種別未記録")}｜${escapeHTML(p.race)}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span>${p.horses.filter(h=>h.commonMemo||h.raceMemo).map(h=>`<div class="small"><b>${escapeHTML(h.name)}</b>${h.commonMemo?`<br>共通：${escapeHTML(h.commonMemo)}`:""}${h.raceMemo?`<br>今回：${escapeHTML(h.raceMemo)}`:""}</div>`).join("")}</div>`;
+  const layoutText=p.previousCourseLayout||p.courseLayout?`<br>コース使用：${escapeHTML(p.previousCourseLayout||"未確認")} → ${escapeHTML(p.courseLayout||"未確認")}`:"";
+  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}・${escapeHTML(p.surface||"種別未記録")}｜${escapeHTML(p.race)}${layoutText}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span>${p.horses.filter(h=>h.commonMemo||h.raceMemo).map(h=>`<div class="small"><b>${escapeHTML(h.name)}</b>${h.commonMemo?`<br>共通：${escapeHTML(h.commonMemo)}`:""}${h.raceMemo?`<br>今回：${escapeHTML(h.raceMemo)}`:""}</div>`).join("")}</div>`;
  }).join("");
  const old=history.length?'<div class="small">以前の結果記録（予測との照合なし）</div>'+history.slice(0,10).map(x=>`<div class="status">${escapeHTML(x.date||"")}｜${escapeHTML(x.race||"レース名なし")}｜1着 ${escapeHTML(x.winner||"")}</div>`).join(""):"";
  box.innerHTML=recent+old;
@@ -563,8 +584,8 @@ function restoreBackup(){
  refreshPredictionSelect();showHistory();
 }
 function exportData(){
- const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
- predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+ const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","予測保存日時","馬名","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.savedAt,h.name,h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
@@ -583,7 +604,9 @@ function updateOfficialSourceStatus(){
 document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
 document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
 document.getElementById("course").addEventListener("change",updateCourseProfile);
-document.getElementById("surface").addEventListener("change",updateCourseProfile);
+document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();});
+document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
+document.getElementById("courseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("distance").addEventListener("change",()=>{
  const custom=document.getElementById("customDistance");
  custom.style.display=document.getElementById("distance").value==="other"?"block":"none";
@@ -592,6 +615,7 @@ document.getElementById("distance").addEventListener("change",()=>{
 });
 document.getElementById("customDistance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
+updateCourseChangeStatus();
 updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();
 </script>
