@@ -511,55 +511,55 @@ function renderPastPerformanceList(){
 }
 function renderPastPerformanceComparison(){
  const box=document.getElementById("pastPerformanceComparison");if(!box)return;
+ const priority=["JRA公式","JBISサーチ","吉馬ラボ"];
+ const fields=[["着順","finishPosition"],["出走頭数","fieldSize"],["走破タイム","raceTime"],["公式上がり3F","last3F"],["馬場状態","going"],["コーナー通過順位","cornerOrder"]];
  const groups=new Map();
  pastPerformances.forEach(p=>{
+  const source=p.source?.name||"不明";
+  if(!priority.includes(source))return;
   const key=JSON.stringify([p.horseName,p.raceDate,p.course,p.surface,p.distance]);
-  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(p);
  });
- const fields=[["着順","finishPosition"],["出走頭数","fieldSize"],["走破タイム","raceTime"],["公式上がり3F","last3F"],["馬場状態","going"],["コーナー通過順位","cornerOrder"]];
- const conflicts=[];
+ const comparisons=[];
  groups.forEach(rows=>{
-  const sourceNames=new Set(rows.map(p=>p.source?.name||"不明"));
-  if(sourceNames.size<2)return;
-  const differences=[];
+  const sourceNames=priority.filter(name=>rows.some(p=>(p.source?.name||"不明")===name));
+  if(sourceNames.length<2)return;
+  const differences=[],agreements=[];
   fields.forEach(([label,key])=>{
-   const values=new Map();
+   const bySource={};
    rows.forEach(p=>{
-    const v=p[key];if(v===null||v===undefined||String(v).trim()==="")return;
-    const value=String(v).trim(),source=p.source?.name||"不明";
-    if(!values.has(value))values.set(value,new Set());values.get(value).add(source);
+    const source=p.source?.name||"不明",v=p[key];
+    if(!priority.includes(source)||v===null||v===undefined||String(v).trim()==="")return;
+    const value=String(v).trim();
+    if(!bySource[source])bySource[source]=new Set();
+    bySource[source].add(value);
    });
-   if(values.size>1){
-    const jraValues=[],supplementalValues=[],otherValues=[];
-    values.forEach((sources,value)=>{
-     const names=Array.from(sources);
-     if(names.includes("JRA公式"))jraValues.push({value,sources:names});
-     const supplemental=names.filter(n=>n==="JBISサーチ"||n==="吉馬ラボ");
-     if(supplemental.length)supplementalValues.push({value,sources:supplemental});
-     const others=names.filter(n=>!["JRA公式","JBISサーチ","吉馬ラボ"].includes(n));
-     if(others.length)otherValues.push({value,sources:others});
-    });
-    differences.push({label,jraValues,supplementalValues,otherValues});
+   const populated=priority.filter(name=>bySource[name]?.size);
+   const allValues=new Set(populated.flatMap(name=>Array.from(bySource[name])));
+   if(allValues.size>1){
+    differences.push({label,bySource});
+   }else if(populated.length>=2){
+    agreements.push({label,value:Array.from(allValues)[0],sources:populated});
    }
   });
-  if(differences.length)conflicts.push({horseName:rows[0].horseName,raceDate:rows[0].raceDate,course:rows[0].course,surface:rows[0].surface,distance:rows[0].distance,differences});
+  const jraRows=rows.filter(p=>(p.source?.name||"不明")==="JRA公式");
+  const manualStatuses=Array.from(new Set(jraRows.map(p=>p.officialCheck?.status||"未照合")));
+  comparisons.push({horseName:rows[0].horseName,raceDate:rows[0].raceDate,course:rows[0].course,surface:rows[0].surface,distance:rows[0].distance,sourceNames,differences,agreements,manualStatuses});
  });
- if(!conflicts.length){
-  box.textContent="複数出典の同一レース記録に、登録済み項目の不一致は見つかっていません。比較には同じ馬名・日付・競馬場・芝ダート・距離で、異なる出典の記録が2件以上必要です。未登録項目や出典の真正性は判定しません。";
+ if(!comparisons.length){
+  box.textContent="JRA公式・JBISサーチ・吉馬ラボのうち、異なる2出典以上で同一レースの記録が登録されると、ここに比較結果を表示します。比較キー：馬名・日付・競馬場・芝ダート・距離。出典名や資料URLは手入力情報のため、真正性は自動判定しません。";
   return;
  }
- const renderValues=items=>items.map(x=>escapeHTML(x.sources.join("・"))+"＝"+escapeHTML(x.value)).join(" ／ ");
- box.innerHTML="<b>出典間の不一致："+conflicts.length+"組</b><div class='small'>照合の優先順位：JRA公式（一次確認）→ JBISサーチ・吉馬ラボ（補助照合）。値は統合・上書きせず、登録された各出典の内容を保持しています。</div>"+conflicts.map(g=>{
-  const details=g.differences.map(d=>{
-   let html="<div class='small'><b>"+escapeHTML(d.label)+"</b>：";
-   if(d.jraValues.length)html+="<div>JRA公式："+renderValues(d.jraValues)+"</div>";
-   if(d.supplementalValues.length)html+="<div>補助出典："+renderValues(d.supplementalValues)+"</div>";
-   if(d.otherValues.length)html+="<div>その他の出典："+renderValues(d.otherValues)+"</div>";
-   if(!d.jraValues.length)html+="<div>JRA公式の登録値なし：補助出典間の差異として扱い、正誤は判定しません。</div>";
-   else html+="<div>JRA公式と異なる補助値がある場合は、JRA原資料で再確認してください。</div>";
-   return html+"</div>";
-  }).join("");
-  return "<div class='status'><b>"+escapeHTML(g.horseName)+"</b>｜"+escapeHTML(g.raceDate)+"｜"+escapeHTML(g.course)+" "+escapeHTML(g.surface)+" "+escapeHTML(g.distance)+"m"+details+"<b>要確認：原資料を開いて確認してください。</b></div>";
+ const conflictCount=comparisons.filter(g=>g.differences.length).length;
+ const noJraCount=comparisons.filter(g=>!g.sourceNames.includes("JRA公式")).length;
+ const renderSourceValues=bySource=>priority.filter(name=>bySource[name]?.size).map(name=>"<div>"+escapeHTML(name)+"： "+Array.from(bySource[name]).map(escapeHTML).join(" ／ ")+"</div>").join("");
+ box.innerHTML="<b>主要3出典の比較："+comparisons.length+"レース</b><div class='small'>不一致あり："+conflictCount+"レース｜JRA公式の記録なし："+noJraCount+"レース。優先順位はJRA公式（一次資料）→ JBISサーチ・吉馬ラボ（補助資料）です。比較結果は登録値の差を示すもので、正誤の自動判定や値の統合・上書きは行いません。</div>"+comparisons.map(g=>{
+  const state=g.differences.length?"出典間の不一致あり": "登録項目の範囲で一致";
+  const jraState=g.sourceNames.includes("JRA公式")?"JRA公式データ登録あり":"JRA公式データ未登録・未照合";
+  const detail=g.differences.length?g.differences.map(d=>"<div class='small'><b>不一致｜"+escapeHTML(d.label)+"</b>"+renderSourceValues(d.bySource)+"</div>").join(""):"<div class='small'>複数出典で値が登録された項目に不一致はありません。未登録項目は比較対象外です。</div>";
+  const agreement=g.agreements.length?"<div class='small'>一致項目："+g.agreements.map(a=>escapeHTML(a.label)+"（"+escapeHTML(a.sources.join("・"))+"）").join("、")+"</div>":"";
+  return "<div class='status'><b>"+escapeHTML(g.horseName)+"</b>｜"+escapeHTML(g.raceDate)+"｜"+escapeHTML(g.course)+" "+escapeHTML(g.surface)+" "+escapeHTML(g.distance)+"m<div class='small'>比較出典："+escapeHTML(g.sourceNames.join("・"))+"｜"+escapeHTML(jraState)+"｜"+escapeHTML(state)+"</div>"+(g.sourceNames.includes("JRA公式")?"<div class='small'>JRAレコードの手動照合ステータス："+escapeHTML(g.manualStatuses.join("・"))+"（比較機能が公式確認を代行するものではありません）</div>":"")+detail+agreement+(g.differences.length?"<b>要確認：JRA公式の原資料を優先して確認してください。</b>":"")+"</div>";
  }).join("");
 }
 function renderHorsePastSummary(){
