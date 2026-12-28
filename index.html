@@ -949,7 +949,7 @@ function downloadExtractedPdfText(){
 let pendingBackup=null;
 function exportBackup(){
  const payload={app:"JRA VALUE MASTER",version:1,exportedAt:new Date().toISOString(),data:{
-  predictions,history,pastPerformances,commonMemos,windInfo
+  horses,predictions,history,pastPerformances,commonMemos,windInfo
  }};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob);
@@ -961,6 +961,7 @@ function validateBackup(data){
  if(!data||data.app!=="JRA VALUE MASTER"||data.version!==1||!data.data||typeof data.data!=="object")return "このアプリの対応バックアップ形式ではありません。";
  const d=data.data;
  if(!Array.isArray(d.predictions)||!Array.isArray(d.history)||!d.commonMemos||typeof d.commonMemos!=="object"||Array.isArray(d.commonMemos))return "バックアップ内のデータ構造が正しくありません。";
+ if(d.horses!==undefined&&(!Array.isArray(d.horses)||d.horses.some(h=>!h||typeof h!=="object"||typeof h.name!=="string"||!h.name.trim())))return "出走馬データに不正な項目があります。";
  if(d.predictions.some(p=>!p||typeof p!=="object"||typeof p.id!=="string"||!p.id.trim()||!Array.isArray(p.horses)))return "予測データに不正な項目があります。";
  if(d.predictions.some(p=>p.horses.some(h=>!h||typeof h!=="object"||typeof h.name!=="string"||!h.name.trim())))return "予測内の馬データに不正な項目があります。";
  if(d.pastPerformances!==undefined&&(!Array.isArray(d.pastPerformances)||d.pastPerformances.some(x=>!x||typeof x!=="object"||typeof x.id!=="string"||!x.id.trim()||typeof x.horseName!=="string"||!x.horseName.trim()||!x.source||typeof x.source!=="object"||typeof x.source.name!=="string"||!x.source.name.trim())))return "過去走データに不正な項目があります。";
@@ -993,7 +994,10 @@ function restoreBackup(){
  if(!pendingBackup||validateBackup(pendingBackup)){alert("有効なバックアップファイルを選択してください。");return;}
  if(!confirm("バックアップ内の記録を現在のデータに統合します。予測・過去走はID重複を除いて追加し、同じ馬のメモと風情報は現在端末の内容を優先します。続けますか？"))return;
  const incoming=pendingBackup.data;
- const oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldMemos=commonMemos,oldWind=windInfo;
+ const oldHorses=horses,oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldMemos=commonMemos,oldWind=windInfo;
+ const mergedHorses=[...horses];
+ const knownHorseNames=new Set(mergedHorses.map(h=>String(h.name||"").trim()));
+ (incoming.horses||[]).forEach(h=>{const n=String(h.name||"").trim();if(n&&!knownHorseNames.has(n)){mergedHorses.push(h);knownHorseNames.add(n);}});
  const mergedPred=[...predictions];
  const known=new Set(mergedPred.map(p=>p.id));
  incoming.predictions.forEach(p=>{if(!known.has(p.id)){mergedPred.push(p);known.add(p.id);}});
@@ -1006,9 +1010,10 @@ function restoreBackup(){
  // 同名メモ・風情報は現在端末の値を優先し、空の場合のみバックアップから補完する
  const mergedMemos={...incoming.commonMemos,...commonMemos};
  const mergedWind=windInfo||incoming.windInfo||null;
- if(!persist("jraPredictionsV1",mergedPred)){return;}
+ if(!persist("jraHorsesV1",mergedHorses)){return;}
+ if(!persist("jraPredictionsV1",mergedPred)){persist("jraHorsesV1",oldHorses);return;}
  if(!persist("jraHistory",mergedHist)){
-  persist("jraPredictionsV1",oldPred);return;
+  persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);return;
  }
  if(!persist("jraPastPerformancesV1",mergedPast)){
   persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);return;
@@ -1017,12 +1022,12 @@ function restoreBackup(){
   persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);return;
  }
  if(!persist("jraWindInfoV1",mergedWind)){persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
-  predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
+  horses=mergedHorses;predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
   renderWindStatus();
   renderPastPerformanceList();
  document.getElementById("backupFile").value="";
  document.getElementById("restoreBackupButton").disabled=true;
- document.getElementById("backupStatus").textContent="統合完了：予測 "+predictions.length+"件／旧形式の結果 "+history.length+"件／過去走データ "+pastPerformances.length+"件。";
+ document.getElementById("backupStatus").textContent="統合完了：出走馬 "+horses.length+"頭／予測 "+predictions.length+"件／旧形式の結果 "+history.length+"件／過去走データ "+pastPerformances.length+"件。";
  refreshPredictionSelect();showHistory();
 }
 function exportData(){
