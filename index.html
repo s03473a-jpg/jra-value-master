@@ -173,6 +173,8 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <button id="cancelPastPerformanceEditButton" class="secondary" onclick="cancelPastPerformanceEdit()" style="display:none">編集をキャンセル</button>
 <div id="pastPerformanceStatus" class="status">保存済み：0件</div>
 <div id="pastPerformanceList" class="small">まだ過去走データはありません。</div>
+<button class="secondary" onclick="exportPastPerformancesCSV()">この欄の過去走データをCSV保存</button>
+<div class="small">CSV保存はデータが0件でも実行できます。編集・削除は、保存済みデータごとに表示されます。</div>
 </div>
 
 <div class="card">
