@@ -95,16 +95,23 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <div class="card">
-<h2>風向・風速（JRA-VAN）</h2>
-<div class="small">選択中の競馬場のJRA-VAN無料天気予報を確認し、レース時刻に近い予報を入力してください。無料ページは24時間先までの予報です。</div>
-<a id="windSourceLink" class="source-link" href="https://jra-van.jp/weather/" target="_blank" rel="noopener">JRA-VAN天気予報を開く</a>
+<h2>風向・風速（自動予報＋手入力）</h2>
+<div class="small">Open-Meteoの競馬場付近の時間別予報を取得します。競馬場内の実測値ではなく、地点モデルによる予報です。</div>
+<div class="row" style="display:flex;gap:8px;align-items:end">
+<div style="flex:1"><label class="small" for="windRefreshMinutes">自動更新</label><select id="windRefreshMinutes"><option value="0">しない</option><option value="30">30分ごと</option><option value="60" selected>1時間ごと</option></select></div>
+<div style="flex:1"><button type="button" onclick="fetchWindForecast(false)">風予報を取得</button></div>
+</div>
+<button class="secondary" type="button" onclick="switchWindToAuto()">自動取得に切り替える</button>
+<div class="small">予報対象時刻を指定すると、その時刻に最も近い時間別予報を取得します。空欄の場合は現在時刻以降で最も近い予報を選びます。</div>
 <div class="row" style="display:flex;gap:8px">
 <div style="flex:1"><label class="small" for="windDirection">風向</label><select id="windDirection"><option value="">未入力</option><option>北</option><option>北北東</option><option>北東</option><option>東北東</option><option>東</option><option>東南東</option><option>南東</option><option>南南東</option><option>南</option><option>南南西</option><option>南西</option><option>西南西</option><option>西</option><option>西北西</option><option>北西</option><option>北北西</option><option>静穏</option></select></div>
 <div style="flex:1"><label class="small" for="windSpeed">風速（m/s）</label><input id="windSpeed" type="number" min="0" max="60" step="0.1" placeholder="例：3.5"></div></div>
 <label class="small" for="windForecastAt">予報対象時刻</label><input id="windForecastAt" type="datetime-local">
-<button onclick="applyWindInfo()">入力した風情報を保存</button>
+<button type="button" onclick="applyWindInfo()">入力した風情報を保存（手入力優先）</button>
 <div id="windStatus" class="status">風情報は未登録です。</div>
-<div class="small">JRA-VANページへのリンクと手入力保存に対応しています。自動取得は未実装です。公式APIと自動取得の利用条件を確認できていないため、無断アクセスは行いません。保存値は端末内に保持し、予測記録とCSVに残します。</div>
+<a id="windSourceLink" class="source-link" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteoのデータ・利用条件</a>
+<a class="source-link" href="https://jra-van.jp/weather/" target="_blank" rel="noopener">JRA-VAN競馬場天気予報も確認</a>
+<div class="small">自動取得データはOpen-Meteo提供。出典表示：Weather data by Open-Meteo.com（CC BY 4.0）。手入力を保存すると自動更新は停止し、入力値を自動取得で上書きしません。「自動取得に切り替える」を押した場合のみ、手入力優先を解除します。取得失敗時は保存済みデータを保持します。</div>
 </div>
 
 <div class="card">
@@ -786,10 +793,41 @@ function exportPastPerformancesCSV(){
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_past_performances.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-const windCourseUrls={"札幌":"https://jra-van.jp/weather/sapporo-keibajo/","函館":"https://jra-van.jp/weather/hakodate-keibajo/","福島":"https://jra-van.jp/weather/fukushima-keibajo/","新潟":"https://jra-van.jp/weather/niigata-keibajo/","東京":"https://jra-van.jp/weather/tokyo-keibajo/","中山":"https://jra-van.jp/weather/nakayama-keibajo/","中京":"https://jra-van.jp/weather/chukyo-keibajo/","京都":"https://jra-van.jp/weather/kyoto-keibajo/","阪神":"https://jra-van.jp/weather/hanshin-keibajo/","小倉":"https://jra-van.jp/weather/kokura-keibajo/"};
-function updateWindSourceLink(){const c=document.getElementById("course").value,l=document.getElementById("windSourceLink");l.href=windCourseUrls[c]||"https://jra-van.jp/weather/";l.textContent=c+"競馬場のJRA-VAN天気予報を開く";}
-function renderWindStatus(){const b=document.getElementById("windStatus");if(!windInfo||!windInfo.direction||windInfo.speed===null||windInfo.speed===undefined){b.textContent="風情報は未登録です。";return;}b.textContent=windInfo.course+"｜"+windInfo.direction+"・"+windInfo.speed+" m/s｜予報対象："+(windInfo.forecastAt||"時刻未設定")+"｜保存："+new Date(windInfo.savedAt).toLocaleString("ja-JP");}
-function applyWindInfo(){const d=document.getElementById("windDirection").value,t=document.getElementById("windSpeed").value,v=Number(t);if(!d||t===""||!Number.isFinite(v)||v<0||v>60){alert("風向と0〜60m/sの風速を入力してください。");return;}const n={course:document.getElementById("course").value,direction:d,speed:v,forecastAt:document.getElementById("windForecastAt").value||null,savedAt:new Date().toISOString(),source:"JRA-VAN（手入力）"};if(!persist("jraWindInfoV1",n))return;windInfo=n;renderWindStatus();}
+const windCourseCoordinates={"札幌":[43.07858,141.32525],"函館":[41.78412,140.77609],"福島":[37.76601,140.47998],"新潟":[37.94972,139.18358],"東京":[35.66554,139.48636],"中山":[35.72602,139.96297],"中京":[35.06649,136.99223],"京都":[34.90716,135.72458],"阪神":[34.77915,135.36118],"小倉":[33.84298,130.87283]};
+let windRefreshTimer=null,windManualDraft=false,windFetchInProgress=false;
+function updateWindSourceLink(){const l=document.getElementById("windSourceLink");l.href="https://open-meteo.com/";l.textContent="Open-Meteo（データ提供元・利用条件）";}
+function renderWindStatus(){const b=document.getElementById("windStatus");if(!windInfo||!windInfo.direction||windInfo.speed===null||windInfo.speed===undefined){b.textContent="風情報は未登録です。";return;}const manual=!!windInfo.manualOverride;b.textContent=windInfo.course+"｜"+windInfo.direction+"・"+Number(windInfo.speed).toFixed(1)+" m/s｜対象："+(windInfo.forecastAt||"時刻未設定")+"｜取得・保存："+new Date(windInfo.savedAt||windInfo.retrievedAt).toLocaleString("ja-JP")+"｜出典："+(windInfo.source||"不明")+(manual?"｜手入力優先中":"")+(windInfo.retrievedAt?"｜取得日時："+new Date(windInfo.retrievedAt).toLocaleString("ja-JP"):"");}
+function compassFromDegrees(deg){const dirs=["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];return dirs[Math.round(Number(deg)/22.5)%16];}
+function localTokyoHour(){const x=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Tokyo",hour12:false});return x.replace(" ","T").slice(0,13)+":00";}
+async function fetchWindForecast(force=false){
+ const course=document.getElementById("course").value;
+ if(windFetchInProgress)return;
+ if(windInfo?.manualOverride&&!force){document.getElementById("windStatus").textContent="手入力優先中のため、自動取得を停止しています。自動取得に切り替える場合は上のボタンを押してください。";return;}
+ if(windManualDraft&&!force){document.getElementById("windStatus").textContent="風向・風速を編集中のため自動取得を保留しました。手入力を保存するか、自動取得に切り替えてください。";return;}
+ const coords=windCourseCoordinates[course];if(!coords){document.getElementById("windStatus").textContent="競馬場の地点情報がありません。";return;}
+ windFetchInProgress=true;document.getElementById("windStatus").textContent=course+"競馬場付近の風予報を取得中…";
+ try{
+  const params=new URLSearchParams({latitude:String(coords[0]),longitude:String(coords[1]),hourly:"wind_speed_10m,wind_direction_10m",forecast_days:"3",timezone:"Asia/Tokyo",wind_speed_unit:"ms"});
+  const response=await fetch("https://api.open-meteo.com/v1/forecast?"+params.toString());
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json(),times=data.hourly?.time,speeds=data.hourly?.wind_speed_10m,directions=data.hourly?.wind_direction_10m;
+  if(!Array.isArray(times)||!Array.isArray(speeds)||!Array.isArray(directions)||!times.length)throw new Error("予報データの形式が不正です");
+  const requested=document.getElementById("windForecastAt").value;
+  const target=requested?requested.slice(0,13)+":00":localTokyoHour();
+  let idx=-1,best=Infinity;
+  times.forEach((t,i)=>{const delta=Math.abs(new Date(t).getTime()-new Date(target).getTime());if(Number.isFinite(delta)&&delta<best&&Number.isFinite(speeds[i])&&Number.isFinite(directions[i])){best=delta;idx=i;}});
+  if(idx<0)throw new Error("対象時刻の予報がありません");
+  const now=new Date().toISOString(),speed=Number(speeds[idx]),direction=speed<0.3?"静穏":compassFromDegrees(directions[idx]);
+  const n={course,direction,speed:Number(speed.toFixed(1)),directionDegrees:Number(directions[idx]),forecastAt:times[idx],savedAt:now,retrievedAt:now,source:"Open-Meteo（時間別予報）",sourceUrl:"https://open-meteo.com/",latitude:coords[0],longitude:coords[1],manualOverride:false};
+  if(!persist("jraWindInfoV1",n))throw new Error("端末への保存に失敗しました");
+  windInfo=n;windManualDraft=false;
+  document.getElementById("windDirection").value=n.direction;document.getElementById("windSpeed").value=n.speed;document.getElementById("windForecastAt").value=n.forecastAt;
+  renderWindStatus();
+ }catch(e){document.getElementById("windStatus").textContent="自動取得に失敗しました（"+String(e.message||e)+"）。保存済みの風情報は保持しています。";}finally{windFetchInProgress=false;}
+}
+function switchWindToAuto(){windManualDraft=false;if(windInfo?.manualOverride){const previous=windInfo;windInfo={...windInfo,manualOverride:false};if(!persist("jraWindInfoV1",windInfo)){windInfo=previous;return;}}fetchWindForecast(true);}
+function configureWindAutoRefresh(){if(windRefreshTimer!==null){clearInterval(windRefreshTimer);windRefreshTimer=null;}const minutes=Number(document.getElementById("windRefreshMinutes").value)||0;if(minutes>0)windRefreshTimer=setInterval(()=>fetchWindForecast(false),minutes*60*1000);}
+function applyWindInfo(){const d=document.getElementById("windDirection").value,t=document.getElementById("windSpeed").value,v=Number(t);if(!d||t===""||!Number.isFinite(v)||v<0||v>60){alert("風向と0〜60m/sの風速を入力してください。");return;}const n={course:document.getElementById("course").value,direction:d,speed:v,forecastAt:document.getElementById("windForecastAt").value||null,savedAt:new Date().toISOString(),source:"手入力",manualOverride:true};if(!persist("jraWindInfoV1",n))return;windInfo=n;windManualDraft=false;renderWindStatus();}
 function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -804,7 +842,11 @@ function updateOfficialSourceStatus(){
 }
 document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
 document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
-document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();});
+document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();if(!windInfo?.manualOverride)fetchWindForecast(false);});
+document.getElementById("windDirection").addEventListener("change",()=>{windManualDraft=true;});
+document.getElementById("windSpeed").addEventListener("input",()=>{windManualDraft=true;});
+document.getElementById("windForecastAt").addEventListener("change",()=>{windManualDraft=true;});
+document.getElementById("windRefreshMinutes").addEventListener("change",configureWindAutoRefresh);
 document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("courseLayout").addEventListener("change",updateCourseChangeStatus);
@@ -819,6 +861,8 @@ updateCourseProfile();
 updateWindSourceLink();
 if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||"";}
 renderWindStatus();
+configureWindAutoRefresh();
+if(!windInfo||!windInfo.manualOverride)fetchWindForecast(false);
 updateCourseChangeStatus();
 updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
