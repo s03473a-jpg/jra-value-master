@@ -447,7 +447,7 @@ function persist(key,value){
  }
  appStorageWriteQueue=appStorageWriteQueue.then(()=>writeAppStorage(appStorageDb,key,value)).catch(e=>{
   console.error("IndexedDB保存エラー:",key,e);
-  appStorageCache.set(key,previous);
+  if(appStorageCache.get(key)===value)appStorageCache.set(key,previous);
   alert("IndexedDBへの保存に失敗しました。操作を止め、JSONバックアップを確認してください。");
  });
  return true;
@@ -1192,6 +1192,10 @@ updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
 }).catch(e=>{
  console.error("IndexedDB初期化失敗:",e);
+ if(appStorageDb){
+  storageNotice.textContent="IndexedDB内データの読み込みに失敗しました。誤った旧データで上書きしないため、アプリを停止しています。再読み込みしても解消しない場合はサポートに連絡してください。";
+  return;
+ }
  storageNotice.textContent="IndexedDBを利用できません。既存のlocalStorageデータで動作しています。大容量データの保存には対応できない場合があります。";
  document.body.style.pointerEvents="auto";
  updateCourseProfile();
