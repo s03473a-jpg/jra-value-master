@@ -191,7 +191,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="pastSourceType">データ出典</label>
 <select id="pastSourceType"><option value="JRA公式">JRA公式</option><option value="JBISサーチ">JBISサーチ</option><option value="吉馬ラボ">吉馬ラボ</option><option value="スマート出馬表（参考）">スマート出馬表（参考）</option><option value="netkeiba補助">netkeiba補助</option><option value="その他・手入力">その他・手入力</option></select>
 <label class="small" for="pastSourceUrl">資料URL（任意・確認したページ）</label><input id="pastSourceUrl" type="url" placeholder="資料のURL">
-<div class="row" style="display:flex;gap:8px"><div style="flex:1"><label class="small" for="pastSourcePublishedAt">資料の掲載・更新日（確認できる場合）</label><input id="pastSourcePublishedAt" type="date"></div><div style="flex:1"><label class="small" for="pastSourceRecordId">資料側の識別番号（任意）</label><input id="pastSourceRecordId" placeholder="資料ID等"></div></div>
+<div class="row" style="display:flex;gap:8px"><div style="flex:1"><label class="small" for="pastSourcePublishedAt">資料の掲載・更新日（確認できる場合）</label><input id="pastSourcePublishedAt" type="text" inputmode="numeric" placeholder="YYYY-MM-DD（例：2026-12-01）" autocomplete="off" pattern="\\d{4}-\\d{2}-\\d{2}"></div><div style="flex:1"><label class="small" for="pastSourceRecordId">資料側の識別番号（任意）</label><input id="pastSourceRecordId" placeholder="資料ID等"></div></div>
 <div class="small">確認日時は保存時に自動記録します。掲載日と確認日は別々に保持します。URLや資料IDは手動記録で、自動照合は行いません。</div>
 <label class="small" for="pastOfficialCheckStatus">JRA公式との照合状況（原資料を目視確認して選択）</label>
 <select id="pastOfficialCheckStatus"><option value="未照合">未照合</option><option value="照合済み">JRA公式と照合済み</option><option value="不一致">JRA公式と不一致・要調査</option></select>
