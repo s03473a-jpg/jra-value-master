@@ -519,18 +519,48 @@ function renderPastPerformanceComparison(){
  const fields=[["着順","finishPosition"],["出走頭数","fieldSize"],["走破タイム","raceTime"],["公式上がり3F","last3F"],["馬場状態","going"],["コーナー通過順位","cornerOrder"]];
  const conflicts=[];
  groups.forEach(rows=>{
-  const sources=new Set(rows.map(p=>p.source?.name||"不明"));
-  if(sources.size<2)return;
+  const sourceNames=new Set(rows.map(p=>p.source?.name||"不明"));
+  if(sourceNames.size<2)return;
   const differences=[];
   fields.forEach(([label,key])=>{
    const values=new Map();
-   rows.forEach(p=>{const v=p[key];if(v!==null&&v!==undefined&&String(v).trim()!==""){const k=String(v).trim();if(!values.has(k))values.set(k,new Set());values.get(k).add(p.source?.name||"不明");}});
-   if(values.size>1)differences.push({label,values});
+   rows.forEach(p=>{
+    const v=p[key];if(v===null||v===undefined||String(v).trim()==="")return;
+    const value=String(v).trim(),source=p.source?.name||"不明";
+    if(!values.has(value))values.set(value,new Set());values.get(value).add(source);
+   });
+   if(values.size>1){
+    const jraValues=[],supplementalValues=[],otherValues=[];
+    values.forEach((sources,value)=>{
+     const names=Array.from(sources);
+     if(names.includes("JRA公式"))jraValues.push({value,sources:names});
+     const supplemental=names.filter(n=>n==="JBISサーチ"||n==="吉馬ラボ");
+     if(supplemental.length)supplementalValues.push({value,sources:supplemental});
+     const others=names.filter(n=>!["JRA公式","JBISサーチ","吉馬ラボ"].includes(n));
+     if(others.length)otherValues.push({value,sources:others});
+    });
+    differences.push({label,jraValues,supplementalValues,otherValues});
+   }
   });
-  if(differences.length)conflicts.push({horseName:rows[0].horseName,raceDate:rows[0].raceDate,course:rows[0].course,surface:rows[0].surface,distance:rows[0].distance,hasJra:rows.some(p=>p.source?.name==="JRA公式"),differences});
+  if(differences.length)conflicts.push({horseName:rows[0].horseName,raceDate:rows[0].raceDate,course:rows[0].course,surface:rows[0].surface,distance:rows[0].distance,differences});
  });
- if(!conflicts.length){box.textContent="複数出典の同一レース記録に、登録済み項目の不一致は見つかっていません。比較には同じ馬名・日付・競馬場・芝ダート・距離で、異なる出典の記録が2件以上必要です。未登録項目や出典の真正性は判定しません。";return;}
- box.innerHTML="<b>出典間の不一致："+conflicts.length+"組</b><div class='small'>値は統合・上書きしていません。JRA公式の記録がある場合も、他の値を残して照合対象として表示します。</div>"+conflicts.map(g=>"<div class='status'><b>"+escapeHTML(g.horseName)+"</b>｜"+escapeHTML(g.raceDate)+"｜"+escapeHTML(g.course)+" "+escapeHTML(g.surface)+" "+escapeHTML(g.distance)+"m<div class='small'>"+(g.hasJra?"JRA公式データあり・優先照合対象":"JRA公式データ未登録")+"</div>"+g.differences.map(d=>"<div class='small'><b>"+escapeHTML(d.label)+"</b>："+Array.from(d.values.entries()).map(([v,src])=>escapeHTML(Array.from(src).join("・"))+"＝"+escapeHTML(v)).join(" ／ ")+"</div>").join("")+"<b>要確認：原資料を開いて確認してください。</b></div>").join("");
+ if(!conflicts.length){
+  box.textContent="複数出典の同一レース記録に、登録済み項目の不一致は見つかっていません。比較には同じ馬名・日付・競馬場・芝ダート・距離で、異なる出典の記録が2件以上必要です。未登録項目や出典の真正性は判定しません。";
+  return;
+ }
+ const renderValues=items=>items.map(x=>escapeHTML(x.sources.join("・"))+"＝"+escapeHTML(x.value)).join(" ／ ");
+ box.innerHTML="<b>出典間の不一致："+conflicts.length+"組</b><div class='small'>照合の優先順位：JRA公式（一次確認）→ JBISサーチ・吉馬ラボ（補助照合）。値は統合・上書きせず、登録された各出典の内容を保持しています。</div>"+conflicts.map(g=>{
+  const details=g.differences.map(d=>{
+   let html="<div class='small'><b>"+escapeHTML(d.label)+"</b>：";
+   if(d.jraValues.length)html+="<div>JRA公式："+renderValues(d.jraValues)+"</div>";
+   if(d.supplementalValues.length)html+="<div>補助出典："+renderValues(d.supplementalValues)+"</div>";
+   if(d.otherValues.length)html+="<div>その他の出典："+renderValues(d.otherValues)+"</div>";
+   if(!d.jraValues.length)html+="<div>JRA公式の登録値なし：補助出典間の差異として扱い、正誤は判定しません。</div>";
+   else html+="<div>JRA公式と異なる補助値がある場合は、JRA原資料で再確認してください。</div>";
+   return html+"</div>";
+  }).join("");
+  return "<div class='status'><b>"+escapeHTML(g.horseName)+"</b>｜"+escapeHTML(g.raceDate)+"｜"+escapeHTML(g.course)+" "+escapeHTML(g.surface)+" "+escapeHTML(g.distance)+"m"+details+"<b>要確認：原資料を開いて確認してください。</b></div>";
+ }).join("");
 }
 function renderHorsePastSummary(){
  const box=document.getElementById("horsePastSummary");
