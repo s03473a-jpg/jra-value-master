@@ -286,7 +286,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <script>
-let horses=[];
+let horses=loadArray("jraHorsesV1");
 let predictions=loadArray("jraPredictionsV1");
 let history=loadArray("jraHistory");
 // 過去走データ。出典・取得日時を保持し、未取得値はnullのまま扱う。
@@ -705,6 +705,7 @@ function addHorse(){
  const updatedHorse={name,horseNumber,frameNumber,runningStyle,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers};
  if(editingHorseIndex!==null){horses[editingHorseIndex]=updatedHorse;editingHorseIndex=null;document.querySelector('button[onclick="addHorse()"]').textContent="馬を追加";document.getElementById("horseEditCancelButton").style.display="none";}
  else{horses.push(updatedHorse);}
+ if(!persist("jraHorsesV1",horses))return;
  document.getElementById("horse").value="";
  document.getElementById("horseNumber").value="";
  document.getElementById("frameNumber").value="";
@@ -749,7 +750,7 @@ function cancelHorseEdit(){
 function deleteHorse(index){
  const h=horses[index];if(!h)return;
  if(!confirm("「"+h.name+"」を出走馬一覧から削除しますか？保存済みの過去走データや過去の予測記録は削除されません。"))return;
- horses.splice(index,1);if(editingHorseIndex===index)cancelHorseEdit();else if(editingHorseIndex!==null&&editingHorseIndex>index)editingHorseIndex--;
+ horses.splice(index,1);if(!persist("jraHorsesV1",horses))return;if(editingHorseIndex===index)cancelHorseEdit();else if(editingHorseIndex!==null&&editingHorseIndex>index)editingHorseIndex--;
  lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;
  document.getElementById("predictionStatus").textContent="出走馬を変更しました。もう一度計算してください。";
  showHorses();
@@ -836,7 +837,7 @@ function showHistory(){
  box.innerHTML=recent+old;
 }
 function clearHorses(){
- if(confirm("登録した出走馬を消しますか？")){horses=[];lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
+ if(confirm("登録した出走馬を消しますか？")){horses=[];if(!persist("jraHorsesV1",horses))return;lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
 }
 
 let selectedJraPdf=null;
