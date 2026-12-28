@@ -232,7 +232,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="card">
 <h2>出走馬一覧・期待値予測</h2>
 <div id="results">馬を登録してください。</div>
-<div id="treasureScout" class="status">出走馬を登録すると、保存済み過去走から今回条件の注目候補を確認できます。</div>
+<div id="treasureScout" class="status"><b>【お宝馬スカウター】</b><div>出走馬を登録すると、保存済み過去走から今回条件の注目候補を確認できます。</div></div>
 <button onclick="calculate()">勝率・期待値を計算</button>
 <button id="savePredictionButton" onclick="savePrediction()" disabled>この予測を保存</button>
 <div id="predictionStatus" class="status">計算後に予測を保存できます。</div>
@@ -606,9 +606,9 @@ function renderHorsePastSummary(){
 }
 function renderTreasureScout(){
  const box=document.getElementById("treasureScout");if(!box)return;
- if(!horses.length){box.textContent="出走馬を登録すると、保存済み過去走から今回条件の注目候補を確認できます。";return;}
+ if(!horses.length){box.innerHTML="<b>【お宝馬スカウター】</b><div>出走馬を登録すると、保存済み過去走から今回条件の注目候補を確認できます。</div>";return;}
  const course=document.getElementById("course").value,surface=document.getElementById("surface").value,distance=getSelectedDistance();
- if(!distance){box.textContent="今回の距離を設定すると、競馬場・芝ダート・距離を組み合わせた実績を照合します。";return;}
+ if(!distance){box.innerHTML="<b>【お宝馬スカウター】</b><div>距離が未設定のため候補を照合できません。上のレース条件で距離を選択してください。</div>";return;}
  const score=p=>(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100;
  const avg=list=>list.length?list.reduce((n,p)=>n+score(p),0)/list.length:null;
  const rows=horses.map(h=>{
@@ -619,7 +619,7 @@ function renderTreasureScout(){
   return {name:h.name,odds:h.odds,n,condition,overall,candidate,conflicts:data.conflicts};
  }).sort((a,b)=>(b.candidate-a.candidate)||(b.condition??-1)-(a.condition??-1)||b.n-a.n);
  const pct=x=>x===null?"データなし":x.toFixed(1)+"%";
- box.innerHTML="<b>今回条件："+escapeHTML(course)+"・"+escapeHTML(surface)+"・"+distance+"m±200m</b><div class='small'>暫定抽出ルール：該当条件2走以上・着順パフォーマンス70%以上・入力オッズ5.0倍以上。能力や勝率を推定するモデルではなく、過去実績とオッズの組合せから確認対象を絞る補助機能です。</div><table><tr><th>馬名</th><th>オッズ</th><th>条件実績</th><th>件数</th><th>判定</th></tr>"+rows.map(x=>"<tr><td>"+escapeHTML(x.name)+"</td><td>"+Number(x.odds).toFixed(1)+"</td><td>"+pct(x.condition)+"</td><td>"+x.n+"</td><td>"+(x.candidate?"<span class='good'>条件実績に注目</span>":x.n<2?"データ不足":"基準未達")+"</td></tr>").join("")+"</table><div class='small'>候補が表示されなくても能力が低いという意味ではありません。出走頭数・着順が記録されたデータが少ない場合や、条件が異なる場合は抽出されません。オッズは手入力値です。実際の期待値・利益を保証しません。</div>";
+ box.innerHTML="<b>【お宝馬スカウター】</b><div><b>今回条件："+escapeHTML(course)+"・"+escapeHTML(surface)+"・"+distance+"m±200m</b></div><div class='small'>暫定抽出ルール：該当条件2走以上・着順パフォーマンス70%以上・入力オッズ5.0倍以上。能力や勝率を推定するモデルではなく、過去実績とオッズの組合せから確認対象を絞る補助機能です。</div><table><tr><th>馬名</th><th>オッズ</th><th>条件実績</th><th>件数</th><th>判定</th></tr>"+rows.map(x=>"<tr><td>"+escapeHTML(x.name)+"</td><td>"+Number(x.odds).toFixed(1)+"</td><td>"+pct(x.condition)+"</td><td>"+x.n+"</td><td>"+(x.candidate?"<span class='good'>条件実績に注目</span>":x.n<2?"データ不足":"基準未達")+"</td></tr>").join("")+"</table><div class='small'>候補が表示されなくても能力が低いという意味ではありません。出走頭数・着順が記録されたデータが少ない場合や、条件が異なる場合は抽出されません。オッズは手入力値です。実際の期待値・利益を保証しません。</div>";
 }
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
@@ -994,7 +994,7 @@ document.getElementById("distance").addEventListener("change",()=>{
  if(document.getElementById("distance").value!=="other")custom.value="";
  updateCourseProfile();renderTreasureScout();
 });
-document.getElementById("customDistance").addEventListener("input",updateCourseProfile);
+document.getElementById("customDistance").addEventListener("input",()=>{updateCourseProfile();renderTreasureScout();});
 updateCourseProfile();
 updateWindSourceLink();
 if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||"";}
