@@ -563,28 +563,31 @@ function renderPastPerformanceComparison(){
  }).join("");
 }
 function renderHorsePastSummary(){
- const box=document.getElementById("horsePastSummary");
- const name=document.getElementById("horse")?.value.trim()||"";
+ const box=document.getElementById("horsePastSummary"),name=document.getElementById("horse")?.value.trim()||"";
  if(!box)return;
- if(!name){box.textContent="馬名を入力すると、保存済みの過去走データを集計します。";return;}
+ if(!name){box.textContent="馬名を入力すると、保存済みの過去走から能力・条件別の参考評価を表示します。";return;}
  const rows=pastPerformances.filter(p=>p.horseName===name).sort((a,b)=>(b.raceDate||"").localeCompare(a.raceDate||""));
- if(!rows.length){box.textContent="「"+name+"」の登録済み過去走はありません。過去走データを登録すると、ここに実績を自動集計します。";return;}
- const ranked=rows.filter(p=>Number.isFinite(Number(p.finishPosition))&&Number(p.finishPosition)>0);
- const withField=ranked.filter(p=>Number.isFinite(Number(p.fieldSize))&&Number(p.fieldSize)>1&&Number(p.finishPosition)<=Number(p.fieldSize));
- const wins=ranked.filter(p=>Number(p.finishPosition)===1).length;
- const top3=ranked.filter(p=>Number(p.finishPosition)<=3).length;
- const winRate=ranked.length?wins/ranked.length*100:null;
- const top3Rate=ranked.length?top3/ranked.length*100:null;
- const avgFinish=ranked.length?ranked.reduce((sum,p)=>sum+Number(p.finishPosition),0)/ranked.length:null;
- const performanceRate=withField.length?withField.reduce((sum,p)=>sum+(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100,0)/withField.length:null;
- const currentCourse=document.getElementById("course").value;
- const currentSurface=document.getElementById("surface").value;
- const currentDistance=getSelectedDistance();
- const conditionRows=currentDistance>0?withField.filter(p=>p.course===currentCourse&&p.surface===currentSurface&&Math.abs(Number(p.distance)-currentDistance)<=200):[];
- const conditionRate=conditionRows.length?conditionRows.reduce((sum,p)=>sum+(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100,0)/conditionRows.length:null;
- const recent=rows.slice(0,5).map(p=>(p.raceDate||"日付不明")+" "+(p.course||"")+" "+(p.distance||"")+"m "+(p.finishPosition? p.finishPosition+"着":"着順未記録")).join(" ／ ");
- const pct=x=>x===null?"算出不可":x.toFixed(1)+"%";
- box.textContent="登録過去走 "+rows.length+"件｜着順記録 "+ranked.length+"件｜1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+pct(winRate)+"｜複勝率 "+pct(top3Rate)+"｜平均着順 "+(avgFinish===null?"算出不可":avgFinish.toFixed(2))+"\n【着順パフォーマンス参考値】全体 "+pct(performanceRate)+"（出走頭数も記録された "+withField.length+"件で計算）\n【今回条件に近い実績】"+currentCourse+"・"+currentSurface+"・"+currentDistance+"m±200m："+pct(conditionRate)+"（該当 "+conditionRows.length+"件）\n直近記録："+(recent||"なし")+"\n※着順パフォーマンス参考値＝（出走頭数−着順）÷（出走頭数−1）。高いほど上位着順ですが、相手関係・時計・展開・馬場差を補正していない単純指標です。該当件数を必ず確認してください。現在は勝率・期待値の計算には使用しません。";
+ if(!rows.length){box.textContent="「"+name+"」の登録済み過去走はありません。過去走データを登録すると、ここに実績を集計します。";return;}
+ const priority={"JRA公式":0,"JBISサーチ":1,"吉馬ラボ":2},groups=new Map();
+ rows.forEach(p=>{const k=JSON.stringify([p.raceDate,p.course,p.surface,p.distance]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);});
+ const canonical=Array.from(groups.values()).map(g=>g.slice().sort((a,b)=>(priority[a.source?.name]??99)-(priority[b.source?.name]??99))[0]).sort((a,b)=>(b.raceDate||"").localeCompare(a.raceDate||""));
+ const ranked=canonical.filter(p=>Number.isFinite(Number(p.finishPosition))&&Number(p.finishPosition)>0);
+ const valid=ranked.filter(p=>Number.isFinite(Number(p.fieldSize))&&Number(p.fieldSize)>1&&Number(p.finishPosition)<=Number(p.fieldSize));
+ const score=p=>(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100;
+ const avg=list=>list.length?list.reduce((n,p)=>n+score(p),0)/list.length:null;
+ const wins=ranked.filter(p=>Number(p.finishPosition)===1).length,top3=ranked.filter(p=>Number(p.finishPosition)<=3).length;
+ const winRate=ranked.length?wins/ranked.length*100:null,top3Rate=ranked.length?top3/ranked.length*100:null;
+ const avgFinish=ranked.length?ranked.reduce((n,p)=>n+Number(p.finishPosition),0)/ranked.length:null;
+ const course=document.getElementById("course").value,surface=document.getElementById("surface").value,distance=getSelectedDistance();
+ const byCourse=valid.filter(p=>p.course===course),bySurface=valid.filter(p=>p.surface===surface);
+ const byDistance=distance>0?valid.filter(p=>Math.abs(Number(p.distance)-distance)<=200):[];
+ const byCondition=distance>0?valid.filter(p=>p.course===course&&p.surface===surface&&Math.abs(Number(p.distance)-distance)<=200):[];
+ const recent=valid.slice(0,5),pct=x=>x===null?"算出不可":x.toFixed(1)+"%";
+ const metric=(label,list)=>"<div class='small'>"+label+"："+pct(avg(list))+"（"+list.length+"走）</div>";
+ const counts={};canonical.forEach(p=>{const n=p.source?.name||"出典不明";counts[n]=(counts[n]||0)+1;});
+ const sources=Object.entries(counts).map(([n,v])=>n+" "+v+"件").join("／");
+ const confidence=n=>n>=5?"参考件数あり":n>=2?"少数・参考":"データ不足";
+ box.innerHTML="<b>【過去走からの参考評価】</b><div class='small'>登録 "+rows.length+"件 → 同一レースの重複を除いた "+canonical.length+"走（集計元："+escapeHTML(sources)+"）</div><div class='small'>着順記録 "+ranked.length+"走｜1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+pct(winRate)+"｜複勝率 "+pct(top3Rate)+"｜平均着順 "+(avgFinish===null?"算出不可":avgFinish.toFixed(2))+"</div><div class='small'>着順パフォーマンス参考値：全体 "+pct(avg(valid))+"（出走頭数が確認できる "+valid.length+"走）</div><b>【今回条件との相性】</b>"+metric(course+"・競馬場",byCourse)+"<div class='small'>競馬場データ量："+confidence(byCourse.length)+"</div>"+metric(surface+"別",bySurface)+"<div class='small'>芝・ダート別データ量："+confidence(bySurface.length)+"</div>"+metric(distance+"m±200m・距離帯",byDistance)+"<div class='small'>距離データ量："+confidence(byDistance.length)+"</div>"+metric("今回条件を組み合わせた実績",byCondition)+"<div class='small'>複合条件データ量："+confidence(byCondition.length)+"</div>"+metric("直近最大5走",recent)+"<div class='small'>※参考値＝（出走頭数−着順）÷（出走頭数−1）×100。複数出典の同一レースはJRA公式→JBISサーチ→吉馬ラボの順で1件だけ採用します。相手の強さ・時計・展開・馬場差は未補正です。件数が少ない場合は評価を保留してください。この参考評価は現時点で勝率・期待値計算には反映しません。</div>";
 }
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
