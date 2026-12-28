@@ -282,6 +282,7 @@ let pastPerformances=loadArray("jraPastPerformancesV1");
 let editingPastPerformanceId=null;
 let commonMemos=loadObject("jraHorseMemosV1");
 let windInfo=loadObject('jraWindInfoV1');
+if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
 let lastCalculated=false;
 
 const courseFacts = {
@@ -845,7 +846,7 @@ document.getElementById("race").addEventListener("input",updateOfficialSourceSta
 document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();if(!windInfo?.manualOverride)fetchWindForecast(false);});
 document.getElementById("windDirection").addEventListener("change",()=>{windManualDraft=true;});
 document.getElementById("windSpeed").addEventListener("input",()=>{windManualDraft=true;});
-document.getElementById("windForecastAt").addEventListener("change",()=>{windManualDraft=true;});
+
 document.getElementById("windRefreshMinutes").addEventListener("change",configureWindAutoRefresh);
 document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
