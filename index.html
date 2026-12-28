@@ -741,7 +741,7 @@ function exportPastPerformancesCSV(){
  const headers=["馬名","レース日","競馬場","芝・ダート","距離(m)","馬場状態","使用コース","着順","出走頭数","枠番","馬番","斤量(kg)","騎手","走破タイム","公式上がり3F(秒)","コーナー通過順位","レースラップ(秒)","出典","資料URL","記録日時","出典取得日時"];
  const rows=[headers];
  pastPerformances.forEach(p=>rows.push([p.horseName,p.raceDate,p.course,p.surface,p.distance,p.going,p.courseLayout,p.finishPosition,p.fieldSize,p.frameNumber,p.horseNumber,p.carriedWeight,p.jockey,p.raceTime,p.last3F,p.cornerOrder,Array.isArray(p.lapTimes)?p.lapTimes.join(","):"",p.source?.name,p.source?.url,p.recordedAt,p.source?.retrievedAt]));
- const csv="\\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+ const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_past_performances.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
