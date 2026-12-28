@@ -389,18 +389,33 @@ function persist(key,value){
 }
 function validatePastPerformanceRecord(record){
  const notes=[];
- const date=record.raceDate;
- const parsedDate=new Date(date+"T00:00:00");
+ const date=String(record.raceDate||"");
+ const match=date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
  const today=new Date();today.setHours(0,0,0,0);
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(parsedDate.getTime()))notes.push("レース日の形式を確認");
- else if(parsedDate>today)notes.push("レース日が未来日");
+ if(!match){notes.push("レース日をYYYY-MM-DD形式で確認");}
+ else{
+  const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);
+  const parsedDate=new Date(y,m-1,d);
+  if(parsedDate.getFullYear()!==y||parsedDate.getMonth()!==m-1||parsedDate.getDate()!==d)notes.push("実在しないレース日");
+  else if(parsedDate>today)notes.push("レース日が未来日");
+ }
+ if(!record.course)notes.push("競馬場が未登録");
  if(!["芝","ダート","障害"].includes(record.surface))notes.push("馬場種別を確認");
  if(!Number.isInteger(record.distance)||record.distance<1000||record.distance>5000)notes.push("距離を確認");
- if(record.finishPosition!==null&&record.fieldSize!==null&&record.finishPosition>record.fieldSize)notes.push("着順が出走頭数を超過");
- if(record.finishPosition!==null&&record.fieldSize===null)notes.push("出走頭数が未登録");
- if(record.last3F!==null&&(record.last3F<20||record.last3F>60))notes.push("上がり3Fの範囲を確認");
- if(record.raceTime&&!/^(?:\\d{1,2}:)?\\d{2}\\.\\d$/.test(record.raceTime))notes.push("走破タイムの表記を確認");
- if(record.cornerOrder&&!/^\\d+(?:[- ]\\d+)*$/.test(record.cornerOrder))notes.push("通過順位の表記を確認");
+ if(record.finishPosition!==null&&record.finishPosition!==undefined&&(!Number.isInteger(record.finishPosition)||record.finishPosition<1||record.finishPosition>30))notes.push("着順の値を確認");
+ if(record.fieldSize!==null&&record.fieldSize!==undefined&&(!Number.isInteger(record.fieldSize)||record.fieldSize<1||record.fieldSize>30))notes.push("出走頭数の値を確認");
+ if(record.finishPosition!=null&&record.fieldSize!=null&&record.finishPosition>record.fieldSize)notes.push("着順が出走頭数を超過");
+ if(record.finishPosition!=null&&record.fieldSize==null)notes.push("出走頭数が未登録");
+ if(record.finishPosition==null)notes.push("着順が未登録");
+ if(record.horseNumber!=null&&(!Number.isInteger(record.horseNumber)||record.horseNumber<1||record.horseNumber>18))notes.push("馬番の値を確認");
+ if(record.horseNumber!=null&&record.fieldSize!=null&&record.horseNumber>record.fieldSize)notes.push("馬番が出走頭数を超過");
+ if(record.frameNumber!=null&&(!Number.isInteger(record.frameNumber)||record.frameNumber<1||record.frameNumber>8))notes.push("枠番の値を確認");
+ if(record.carriedWeight!=null&&(!Number.isFinite(record.carriedWeight)||record.carriedWeight<30||record.carriedWeight>80))notes.push("斤量の値を確認");
+ if(record.last3F!=null&&(!Number.isFinite(record.last3F)||record.last3F<20||record.last3F>60))notes.push("上がり3Fの範囲を確認");
+ if(record.raceTime&&!/^(?:\d{1,2}:)?\d{2}\.\d$/.test(record.raceTime))notes.push("走破タイムの表記を確認（例：1:34.5）");
+ if(!record.raceTime)notes.push("走破タイムが未登録");
+ if(record.cornerOrder&&!/^\d+(?:[- ]\d+)*$/.test(record.cornerOrder))notes.push("通過順位の表記を確認");
+ if(Array.isArray(record.lapTimes)&&record.lapTimes.length&&record.lapTimes.some(x=>!Number.isFinite(x)||x<8||x>30))notes.push("ラップタイムの値を確認");
  if(record.source?.name!=="その他・手入力"&&!record.source?.url)notes.push("出典URL未登録。資料と照合してください");
  return {verificationStatus:notes.length?"要確認":"入力チェック済み・出典未照合",qualityNotes:notes,validationCheckedAt:new Date().toISOString()};
 }
