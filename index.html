@@ -230,6 +230,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="blinkers">今回のブリンカー</label>
 <select id="blinkers"><option value="unknown">未確認</option><option value="first">初ブリンカー</option><option value="continued">ブリンカー継続</option><option value="removed">ブリンカー外す</option><option value="none">着用なし</option></select>
 <button onclick="addHorse()">馬を追加</button>
+<button id="horseEditCancelButton" class="secondary" onclick="cancelHorseEdit()" style="display:none">編集をキャンセル</button>
 <div class="small">枠番・馬番・脚質は記録用です。現段階では勝率・期待値の計算には反映しません。現在の馬評価は手入力で、自動能力評価は今後の開発項目です。</div>
 </div>
 
@@ -295,6 +296,7 @@ let commonMemos=loadObject("jraHorseMemosV1");
 let windInfo=loadObject('jraWindInfoV1');
 if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
 let lastCalculated=false;
+let editingHorseIndex=null;
 
 const courseFacts = {
  "札幌":{url:"https://www.jra.go.jp/facilities/race/sapporo/course/",芝:"直線266.1m・高低差0.7m",ダート:"直線264.3m・高低差0.9m"},
@@ -693,14 +695,16 @@ function addHorse(){
   alert("馬名・オッズ・評価を正しく入力してください");return;
  }
  if(frameNumber!==null&&(!Number.isInteger(frameNumber)||frameNumber<1||frameNumber>8)){alert("枠番は1〜8で入力してください。");return;}
- if(horses.some(h=>h.name===name)){alert("同じ馬名が登録されています。");return;}
+ if(horses.some((h,i)=>h.name===name&&i!==editingHorseIndex)){alert("同じ馬名が登録されています。");return;}
  const commonMemo=document.getElementById("commonMemo").value.trim();
  const raceMemo=document.getElementById("raceMemo").value.trim();
  const sire=document.getElementById("sire").value.trim();
  const damsire=document.getElementById("damsire").value.trim();
  const blinkers=document.getElementById("blinkers").value;
  if(commonMemo){commonMemos[name]=commonMemo;if(!persist("jraHorseMemosV1",commonMemos))return;}
- horses.push({name,horseNumber,frameNumber,runningStyle,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers});
+ const updatedHorse={name,horseNumber,frameNumber,runningStyle,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers};
+ if(editingHorseIndex!==null){horses[editingHorseIndex]=updatedHorse;editingHorseIndex=null;document.querySelector('button[onclick="addHorse()"]').textContent="馬を追加";document.getElementById("horseEditCancelButton").style.display="none";}
+ else{horses.push(updatedHorse);}
  document.getElementById("horse").value="";
  document.getElementById("horseNumber").value="";
  document.getElementById("frameNumber").value="";
@@ -714,6 +718,39 @@ function addHorse(){
  document.getElementById("blinkers").value="unknown";
  lastCalculated=false;
  document.getElementById("savePredictionButton").disabled=true;
+ document.getElementById("predictionStatus").textContent="出走馬を変更しました。もう一度計算してください。";
+ showHorses();
+}
+function editHorse(index){
+ const h=horses[index];if(!h)return;
+ editingHorseIndex=index;
+ document.getElementById("horse").value=h.name||"";
+ document.getElementById("horseNumber").value=h.horseNumber||"";
+ document.getElementById("frameNumber").value=h.frameNumber||"";
+ document.getElementById("runningStyle").value=h.runningStyle||"unknown";
+ document.getElementById("commonMemo").value=h.commonMemo||commonMemos[h.name]||"";
+ document.getElementById("raceMemo").value=h.raceMemo||"";
+ document.getElementById("odds").value=h.odds??"";
+ document.getElementById("rating").value=h.rating??"";
+ document.getElementById("sire").value=h.sire||"";
+ document.getElementById("damsire").value=h.damsire||"";
+ document.getElementById("blinkers").value=h.blinkers||"unknown";
+ document.querySelector('button[onclick="addHorse()"]').textContent="変更を保存";
+ document.getElementById("horseEditCancelButton").style.display="inline-block";
+ document.getElementById("horse").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function cancelHorseEdit(){
+ editingHorseIndex=null;
+ ["horse","horseNumber","frameNumber","commonMemo","raceMemo","odds","rating","sire","damsire"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("runningStyle").value="unknown";document.getElementById("blinkers").value="unknown";
+ document.querySelector('button[onclick="addHorse()"]').textContent="馬を追加";
+ document.getElementById("horseEditCancelButton").style.display="none";
+}
+function deleteHorse(index){
+ const h=horses[index];if(!h)return;
+ if(!confirm("「"+h.name+"」を出走馬一覧から削除しますか？保存済みの過去走データや過去の予測記録は削除されません。"))return;
+ horses.splice(index,1);if(editingHorseIndex===index)cancelHorseEdit();else if(editingHorseIndex!==null&&editingHorseIndex>index)editingHorseIndex--;
+ lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;
  document.getElementById("predictionStatus").textContent="出走馬を変更しました。もう一度計算してください。";
  showHorses();
 }
@@ -732,8 +769,8 @@ function calculate(){
 function showHorses(){
  const box=document.getElementById("results");
  if(!horses.length){box.textContent="馬を登録してください。";renderTreasureScout();return;}
- box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th></tr>"+
- horses.map(h=>`<tr><td>${h.frameNumber? h.frameNumber+"枠・":""}${h.horseNumber? h.horseNumber+"番 ":""}${escapeHTML(h.name)}<div class="small">${escapeHTML(h.runningStyle||"未確認")} ${h.commonMemo?"・共通メモあり ":""}${h.raceMemo?"・今回メモあり":""}</div></td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td></tr>`).join("")+"</table>";
+ box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th><th>操作</th></tr>"+
+ horses.map((h,i)=>`<tr><td>${h.frameNumber? h.frameNumber+"枠・":""}${h.horseNumber? h.horseNumber+"番 ":""}${escapeHTML(h.name)}<div class="small">${escapeHTML(h.runningStyle||"未確認")} ${h.commonMemo?"・共通メモあり ":""}${h.raceMemo?"・今回メモあり":""}</div></td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td><td><button class="secondary" onclick="editHorse(${i})">編集</button> <button class="secondary" onclick="deleteHorse(${i})">削除</button></td></tr>`).join("")+"</table>";
  renderTreasureScout();
 }
 function savePrediction(){
