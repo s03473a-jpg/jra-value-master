@@ -384,6 +384,23 @@ function persist(key,value){
   return false;
  }
 }
+function validatePastPerformanceRecord(record){
+ const notes=[];
+ const date=record.raceDate;
+ const parsedDate=new Date(date+"T00:00:00");
+ const today=new Date();today.setHours(0,0,0,0);
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(parsedDate.getTime()))notes.push("レース日の形式を確認");
+ else if(parsedDate>today)notes.push("レース日が未来日");
+ if(!["芝","ダート","障害"].includes(record.surface))notes.push("馬場種別を確認");
+ if(!Number.isInteger(record.distance)||record.distance<1000||record.distance>5000)notes.push("距離を確認");
+ if(record.finishPosition!==null&&record.fieldSize!==null&&record.finishPosition>record.fieldSize)notes.push("着順が出走頭数を超過");
+ if(record.finishPosition!==null&&record.fieldSize===null)notes.push("出走頭数が未登録");
+ if(record.last3F!==null&&(record.last3F<20||record.last3F>60))notes.push("上がり3Fの範囲を確認");
+ if(record.raceTime&&!/^(?:\\d{1,2}:)?\\d{2}\\.\\d$/.test(record.raceTime))notes.push("走破タイムの表記を確認");
+ if(record.cornerOrder&&!/^\\d+(?:[- ]\\d+)*$/.test(record.cornerOrder))notes.push("通過順位の表記を確認");
+ if(["JRA公式","netkeiba補助"].includes(record.source?.name)&&!record.source?.url)notes.push("出典URL未登録。資料と照合してください");
+ return {verificationStatus:notes.length?"要確認":"入力チェック済み・出典未照合",qualityNotes:notes,validationCheckedAt:new Date().toISOString()};
+}
 function addPastPerformance(){
  const value=id=>document.getElementById(id).value.trim();
  const horseName=value("pastHorseName"),raceDate=value("pastRaceDate");
@@ -416,6 +433,7 @@ function addPastPerformance(){
   source:{name:sourceType,type:sourceType==="JRA公式"?"official":sourceType==="netkeiba補助"?"supplement":"manual",url:value("pastSourceUrl")||null,retrievedAt:new Date().toISOString()},
   recordedAt:existing?.recordedAt||new Date().toISOString()
  };
+ Object.assign(record,validatePastPerformanceRecord(record));
  if(!existing&&pastPerformances.some(x=>x.horseName===horseName&&x.raceDate===raceDate&&x.course===record.course&&x.distance===distance)){
   if(!confirm("同じ馬・日付・競馬場・距離の記録が既にあります。別記録として追加しますか？"))return;
  }
@@ -425,7 +443,7 @@ function addPastPerformance(){
  if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}
  const wasEdit=!!existing;
  cancelPastPerformanceEdit();
- document.getElementById("pastPerformanceStatus").textContent=wasEdit?"過去走データを更新しました。":"過去走データを保存しました。";
+ document.getElementById("pastPerformanceStatus").textContent=(wasEdit?"過去走データを更新しました。":"過去走データを保存しました。")+" 入力確認："+record.verificationStatus+(record.qualityNotes.length?"／確認事項："+record.qualityNotes.join("・"):"")+"。出典の真正性を自動確認したものではありません。";
  renderPastPerformanceList();
 }
 function editPastPerformance(id){
@@ -465,7 +483,7 @@ function renderPastPerformanceList(){
  status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
  renderHorsePastSummary();
  if(!pastPerformances.length){list.textContent="まだ過去走データはありません。";return;}
- list.innerHTML=pastPerformances.slice(0,10).map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"<div style='display:flex;gap:8px;margin-top:8px'><button class='secondary' onclick='editPastPerformance("+JSON.stringify(p.id)+")'>編集</button><button class='secondary' onclick='deletePastPerformance("+JSON.stringify(p.id)+")'>削除</button></div></div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
+ list.innerHTML=pastPerformances.slice(0,10).map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"<div class='small'>入力確認："+escapeHTML(p.verificationStatus||"未チェック")+(p.qualityNotes?.length?"｜"+escapeHTML(p.qualityNotes.join("・")):"")+"</div><div style='display:flex;gap:8px;margin-top:8px'><button class='secondary' onclick='editPastPerformance("+JSON.stringify(p.id)+")'>編集</button><button class='secondary' onclick='deletePastPerformance("+JSON.stringify(p.id)+")'>削除</button></div></div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
 }
 function renderHorsePastSummary(){
  const box=document.getElementById("horsePastSummary");
