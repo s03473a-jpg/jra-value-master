@@ -475,15 +475,21 @@ function renderHorsePastSummary(){
  const rows=pastPerformances.filter(p=>p.horseName===name).sort((a,b)=>(b.raceDate||"").localeCompare(a.raceDate||""));
  if(!rows.length){box.textContent="「"+name+"」の登録済み過去走はありません。過去走データを登録すると、ここに実績を自動集計します。";return;}
  const ranked=rows.filter(p=>Number.isFinite(Number(p.finishPosition))&&Number(p.finishPosition)>0);
- const withField=ranked.filter(p=>Number.isFinite(Number(p.fieldSize))&&Number(p.fieldSize)>0);
+ const withField=ranked.filter(p=>Number.isFinite(Number(p.fieldSize))&&Number(p.fieldSize)>1&&Number(p.finishPosition)<=Number(p.fieldSize));
  const wins=ranked.filter(p=>Number(p.finishPosition)===1).length;
  const top3=ranked.filter(p=>Number(p.finishPosition)<=3).length;
  const winRate=ranked.length?wins/ranked.length*100:null;
  const top3Rate=ranked.length?top3/ranked.length*100:null;
  const avgFinish=ranked.length?ranked.reduce((sum,p)=>sum+Number(p.finishPosition),0)/ranked.length:null;
- const avgPlacePct=withField.length?withField.reduce((sum,p)=>sum+Number(p.finishPosition)/Number(p.fieldSize)*100,0)/withField.length:null;
+ const performanceRate=withField.length?withField.reduce((sum,p)=>sum+(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100,0)/withField.length:null;
+ const currentCourse=document.getElementById("course").value;
+ const currentSurface=document.getElementById("surface").value;
+ const currentDistance=getSelectedDistance();
+ const conditionRows=currentDistance>0?withField.filter(p=>p.course===currentCourse&&p.surface===currentSurface&&Math.abs(Number(p.distance)-currentDistance)<=200):[];
+ const conditionRate=conditionRows.length?conditionRows.reduce((sum,p)=>sum+(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100,0)/conditionRows.length:null;
  const recent=rows.slice(0,5).map(p=>(p.raceDate||"日付不明")+" "+(p.course||"")+" "+(p.distance||"")+"m "+(p.finishPosition? p.finishPosition+"着":"着順未記録")).join(" ／ ");
- box.textContent="登録過去走 "+rows.length+"件｜着順記録 "+ranked.length+"件｜1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+(winRate===null?"算出不可":winRate.toFixed(1)+"%")+"｜複勝率 "+(top3Rate===null?"算出不可":top3Rate.toFixed(1)+"%")+"｜平均着順 "+(avgFinish===null?"算出不可":avgFinish.toFixed(2))+"｜平均着順率 "+(avgPlacePct===null?"算出不可":avgPlacePct.toFixed(1)+"%")+"\n直近記録："+(recent||"なし")+"\n※登録済みデータだけの集計です。未登録・欠損データは含まず、現段階では勝率・期待値の計算には使用しません。";
+ const pct=x=>x===null?"算出不可":x.toFixed(1)+"%";
+ box.textContent="登録過去走 "+rows.length+"件｜着順記録 "+ranked.length+"件｜1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+pct(winRate)+"｜複勝率 "+pct(top3Rate)+"｜平均着順 "+(avgFinish===null?"算出不可":avgFinish.toFixed(2))+"\n【着順パフォーマンス参考値】全体 "+pct(performanceRate)+"（出走頭数も記録された "+withField.length+"件で計算）\n【今回条件に近い実績】"+currentCourse+"・"+currentSurface+"・"+currentDistance+"m±200m："+pct(conditionRate)+"（該当 "+conditionRows.length+"件）\n直近記録："+(recent||"なし")+"\n※着順パフォーマンス参考値＝（出走頭数−着順）÷（出走頭数−1）。高いほど上位着順ですが、相手関係・時計・展開・馬場差を補正していない単純指標です。該当件数を必ず確認してください。現在は勝率・期待値の計算には使用しません。";
 }
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
