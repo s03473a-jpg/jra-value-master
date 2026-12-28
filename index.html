@@ -1143,8 +1143,15 @@ function escapeHTML(s){
 document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
 document.getElementById("horse").addEventListener("input",renderHorsePastSummary);
 function normalizeRaceDate(value){
- const v=String(value||"").trim().replace(/[.]/g,"/").replace(/-/g,"/");
- const parts=v.split("/");
+ const raw=String(value||"").trim();
+ const digits=raw.replace(/[^0-9]/g,"");
+ let parts;
+ if(/^[0-9]{8}$/.test(digits)&&!raw.includes("/")&&!raw.includes("-")&&!raw.includes(".")){
+  parts=[digits.slice(0,4),digits.slice(4,6),digits.slice(6,8)];
+ }else{
+  const v=raw.replace(/[.]/g,"/").replace(/-/g,"/");
+  parts=v.split("/");
+ }
  if(parts.length!==3||!/^[0-9]{4}$/.test(parts[0])||!/^[0-9]{1,2}$/.test(parts[1])||!/^[0-9]{1,2}$/.test(parts[2]))return null;
  const y=Number(parts[0]),mo=Number(parts[1]),d=Number(parts[2]),dt=new Date(y,mo-1,d);
  if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return null;
@@ -1156,7 +1163,22 @@ function formatRaceDate(value){
 }
 const raceDateInput=document.getElementById("raceDate");
 raceDateInput.value=formatRaceDate(new Date().toLocaleDateString("sv-SE"));
-raceDateInput.addEventListener("input",()=>{updateOfficialSourceStatus();});
+raceDateInput.addEventListener("input",()=>{
+ const digits=raceDateInput.value.replace(/[^0-9]/g,"");
+ if(/^[0-9]{8}$/.test(digits)&&!raceDateInput.value.includes("/")&&!raceDateInput.value.includes("-")&&!raceDateInput.value.includes(".")){
+  raceDateInput.value=digits.slice(0,4)+"/"+digits.slice(4,6)+"/"+digits.slice(6,8);
+ }
+ updateOfficialSourceStatus();
+});
+raceDateInput.addEventListener("keydown",e=>{
+ if(e.key==="Enter"){
+  e.preventDefault();
+  const iso=normalizeRaceDate(raceDateInput.value);
+  if(iso)raceDateInput.value=iso.replace(/-/g,"/");
+  else alert("開催日を8桁（例：20270110）または YYYY/MM/DD 形式で入力してください。");
+  updateOfficialSourceStatus();
+ }
+});
 function updateOfficialSourceStatus(){
  const date=formatRaceDate(raceDateInput.value)||"開催日未設定";
  const course=document.getElementById("course").value;
