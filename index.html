@@ -193,6 +193,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="card">
 <h2>出走馬を登録</h2>
 <input id="horse" placeholder="馬名">
+<div id="horsePastSummary" class="status">馬名を入力すると、保存済みの過去走データを集計します。</div>
 <label class="small" for="commonMemo">この馬の共通メモ（次のレースにも引き継ぎ）</label>
 <textarea id="commonMemo" rows="2" placeholder="例：左回りが得意、スタートに課題"></textarea>
 <label class="small" for="raceMemo">今回のレース用メモ（この予測だけに保存）</label>
@@ -454,8 +455,27 @@ function renderPastPerformanceList(){
  const status=document.getElementById("pastPerformanceStatus"),list=document.getElementById("pastPerformanceList");
  if(!status||!list)return;
  status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
+ renderHorsePastSummary();
  if(!pastPerformances.length){list.textContent="まだ過去走データはありません。";return;}
  list.innerHTML=pastPerformances.slice(0,10).map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"<div style='display:flex;gap:8px;margin-top:8px'><button class='secondary' onclick='editPastPerformance("+JSON.stringify(p.id)+")'>編集</button><button class='secondary' onclick='deletePastPerformance("+JSON.stringify(p.id)+")'>削除</button></div></div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
+}
+function renderHorsePastSummary(){
+ const box=document.getElementById("horsePastSummary");
+ const name=document.getElementById("horse")?.value.trim()||"";
+ if(!box)return;
+ if(!name){box.textContent="馬名を入力すると、保存済みの過去走データを集計します。";return;}
+ const rows=pastPerformances.filter(p=>p.horseName===name).sort((a,b)=>(b.raceDate||"").localeCompare(a.raceDate||""));
+ if(!rows.length){box.textContent="「"+name+"」の登録済み過去走はありません。過去走データを登録すると、ここに実績を自動集計します。";return;}
+ const ranked=rows.filter(p=>Number.isFinite(Number(p.finishPosition))&&Number(p.finishPosition)>0);
+ const withField=ranked.filter(p=>Number.isFinite(Number(p.fieldSize))&&Number(p.fieldSize)>0);
+ const wins=ranked.filter(p=>Number(p.finishPosition)===1).length;
+ const top3=ranked.filter(p=>Number(p.finishPosition)<=3).length;
+ const winRate=ranked.length?wins/ranked.length*100:null;
+ const top3Rate=ranked.length?top3/ranked.length*100:null;
+ const avgFinish=ranked.length?ranked.reduce((sum,p)=>sum+Number(p.finishPosition),0)/ranked.length:null;
+ const avgPlacePct=withField.length?withField.reduce((sum,p)=>sum+Number(p.finishPosition)/Number(p.fieldSize)*100,0)/withField.length:null;
+ const recent=rows.slice(0,5).map(p=>(p.raceDate||"日付不明")+" "+(p.course||"")+" "+(p.distance||"")+"m "+(p.finishPosition? p.finishPosition+"着":"着順未記録")).join(" ／ ");
+ box.textContent="登録過去走 "+rows.length+"件｜着順記録 "+ranked.length+"件｜1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+(winRate===null?"算出不可":winRate.toFixed(1)+"%")+"｜複勝率 "+(top3Rate===null?"算出不可":top3Rate.toFixed(1)+"%")+"｜平均着順 "+(avgFinish===null?"算出不可":avgFinish.toFixed(2))+"｜平均着順率 "+(avgPlacePct===null?"算出不可":avgPlacePct.toFixed(1)+"%")+"\n直近記録："+(recent||"なし")+"\n※登録済みデータだけの集計です。未登録・欠損データは含まず、現段階では勝率・期待値の計算には使用しません。";
 }
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
@@ -774,6 +794,7 @@ function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
+document.getElementById("horse").addEventListener("input",renderHorsePastSummary);
 document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
 function updateOfficialSourceStatus(){
  const date=document.getElementById("raceDate").value||"開催日未設定";
