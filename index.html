@@ -587,22 +587,23 @@ function getCanonicalHorsePastRows(name){
  });
  const rows=[];let conflicts=0,incomplete=0,pendingJra=0;
  groups.forEach(group=>{
-  // JRA公式は利用者が原資料を確認済みとした記録だけを確定採用する。
-  // 未照合・不一致のJRA記録は確定データに使わず、補助出典へフォールバックする。
+  // JRA公式は原資料を確認済みで、着順・出走頭数も有効な記録だけを優先採用する。
+  // 未照合・不一致・項目不足のJRA記録は確定採用せず、JBIS、吉馬へ順に確認する。
   const eligible={
    "JRA公式":group.filter(p=>p.source?.name==="JRA公式"&&p.officialCheck?.status==="照合済み"),
    "JBISサーチ":group.filter(p=>p.source?.name==="JBISサーチ"),
    "吉馬ラボ":group.filter(p=>p.source?.name==="吉馬ラボ")
   };
   if(group.some(p=>p.source?.name==="JRA公式"&&p.officialCheck?.status!=="照合済み"))pendingJra++;
-  let pool=[];
-  for(const source of priority){if(eligible[source].length){pool=eligible[source];break;}}
-  if(!pool.length){incomplete++;return;}
-  const valid=pool.filter(p=>Number.isInteger(Number(p.finishPosition))&&Number(p.finishPosition)>0&&Number.isInteger(Number(p.fieldSize))&&Number(p.fieldSize)>1&&Number(p.finishPosition)<=Number(p.fieldSize));
-  const values=new Set(valid.map(p=>Number(p.finishPosition)+"/"+Number(p.fieldSize)));
-  if(values.size>1){conflicts++;return;}
-  if(!valid.length){incomplete++;return;}
-  rows.push(valid[0]);
+  for(const source of priority){
+   const valid=eligible[source].filter(p=>Number.isInteger(Number(p.finishPosition))&&Number(p.finishPosition)>0&&Number.isInteger(Number(p.fieldSize))&&Number(p.fieldSize)>1&&Number(p.finishPosition)<=Number(p.fieldSize));
+   if(!valid.length)continue;
+   const values=new Set(valid.map(p=>Number(p.finishPosition)+"/"+Number(p.fieldSize)));
+   if(values.size>1){conflicts++;return;}
+   rows.push(valid[0]);
+   return;
+  }
+  incomplete++;
  });
  rows.sort((a,b)=>(b.raceDate||"").localeCompare(a.raceDate||""));
  return {rows,conflicts,incomplete,total:groups.size,pendingJra};
@@ -613,7 +614,7 @@ function renderHorsePastSummary(){
  if(!name){box.textContent="馬名を入力すると、保存済みの過去走から条件別の参考評価を表示します。";return;}
  const raw=pastPerformances.filter(p=>p.horseName===name),data=getCanonicalHorsePastRows(name),rows=data.rows;
  if(!raw.length){box.textContent="「"+name+"」の登録済み過去走はありません。過去走データを登録すると、ここに実績を集計します。";return;}
- if(!rows.length){box.textContent="登録 "+raw.length+"件。JRA公式・JBISサーチ・吉馬ラボの記録から、着順と出走頭数が確認できる過去走はまだありません。出典の異なる数値の不一致："+data.conflicts+"件。";return;}
+ if(!rows.length){box.textContent="登録 "+raw.length+"件。確定集計に採用できる過去走はまだありません。未照合・不一致のJRA記録 "+data.pendingJra+"件（確定集計から保留）／出典間の不一致 "+data.conflicts+"件／着順・頭数不足 "+data.incomplete+"件。";return;}
  const score=p=>(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100;
  const avg=list=>list.length?list.reduce((n,p)=>n+score(p),0)/list.length:null;
  const ranked=rows.filter(p=>Number.isFinite(Number(p.finishPosition)));
