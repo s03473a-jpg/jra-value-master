@@ -980,19 +980,19 @@ function updateOfficialSourceStatus(){
 }
 document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
 document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
-document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();if(!windInfo?.manualOverride)fetchWindForecast(false);});
+document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();renderTreasureScout();if(!windInfo?.manualOverride)fetchWindForecast(false);});
 document.getElementById("windDirection").addEventListener("change",()=>{windManualDraft=true;});
 document.getElementById("windSpeed").addEventListener("input",()=>{windManualDraft=true;});
 
 document.getElementById("windRefreshMinutes").addEventListener("change",configureWindAutoRefresh);
-document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();});
+document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();renderTreasureScout();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("courseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("distance").addEventListener("change",()=>{
  const custom=document.getElementById("customDistance");
  custom.style.display=document.getElementById("distance").value==="other"?"block":"none";
  if(document.getElementById("distance").value!=="other")custom.value="";
- updateCourseProfile();
+ updateCourseProfile();renderTreasureScout();
 });
 document.getElementById("customDistance").addEventListener("input",updateCourseProfile);
 updateCourseProfile();
