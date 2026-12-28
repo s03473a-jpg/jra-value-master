@@ -912,7 +912,7 @@ document.getElementById("backupFile").addEventListener("change",async e=>{
 });
 function restoreBackup(){
  if(!pendingBackup||validateBackup(pendingBackup)){alert("有効なバックアップファイルを選択してください。");return;}
- if(!confirm("バックアップ内の記録を現在のデータに統合します。既存データは原則として残ります。続けますか？"))return;
+ if(!confirm("バックアップ内の記録を現在のデータに統合します。予測・過去走はID重複を除いて追加し、同じ馬のメモと風情報は現在端末の内容を優先します。続けますか？"))return;
  const incoming=pendingBackup.data;
  const oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldMemos=commonMemos,oldWind=windInfo;
  const mergedPred=[...predictions];
@@ -924,8 +924,9 @@ function restoreBackup(){
  const mergedPast=[...pastPerformances];
  const knownPast=new Set(mergedPast.map(x=>x.id));
  (incoming.pastPerformances||[]).forEach(x=>{if(!knownPast.has(x.id)){mergedPast.push(x);knownPast.add(x.id);}});
- const mergedMemos={...commonMemos,...incoming.commonMemos};
-  const mergedWind=incoming.windInfo||windInfo;
+ // 同名メモ・風情報は現在端末の値を優先し、空の場合のみバックアップから補完する
+ const mergedMemos={...incoming.commonMemos,...commonMemos};
+ const mergedWind=windInfo||incoming.windInfo||null;
  if(!persist("jraPredictionsV1",mergedPred)){return;}
  if(!persist("jraHistory",mergedHist)){
   persist("jraPredictionsV1",oldPred);return;
