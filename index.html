@@ -192,7 +192,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <select id="pastSourceType"><option value="JRA公式">JRA公式</option><option value="JBISサーチ">JBISサーチ</option><option value="吉馬ラボ">吉馬ラボ</option><option value="スマート出馬表（参考）">スマート出馬表（参考）</option><option value="netkeiba補助">netkeiba補助</option><option value="その他・手入力">その他・手入力</option></select>
 <label class="small" for="pastSourceUrl">資料URL（任意・確認したページ）</label><input id="pastSourceUrl" type="url" placeholder="資料のURL">
 <div class="row" style="display:flex;gap:8px"><div style="flex:1"><label class="small" for="pastSourcePublishedAt">資料の掲載・更新日（確認できる場合）</label><input id="pastSourcePublishedAt" type="text" inputmode="numeric" placeholder="YYYY-MM-DD（例：2026-12-01）" autocomplete="off" pattern="\\d{4}-\\d{2}-\\d{2}"></div><div style="flex:1"><label class="small" for="pastSourceRecordId">資料側の識別番号（任意）</label><input id="pastSourceRecordId" placeholder="資料ID等"></div></div>
-<div class="small">確認日時は保存時に自動記録します。掲載日と確認日は別々に保持します。URLや資料IDは手動記録で、自動照合は行いません。</div>
+<div class="small">確認日時は保存時に自動記録します。掲載日と確認日は別々に保持します。JRA公式のレース結果を開き、開催日・競馬場・レース番号を選んで原資料を確認してください。<a href="https://www.jra.go.jp/keiba/" target="_blank" rel="noopener noreferrer">JRA公式・競馬メニュー（レース結果）を開く</a> ／ <a href="https://www.jra.go.jp/faq/pop02/1_6.html" target="_blank" rel="noopener noreferrer">過去レース結果の探し方</a>。1986年以降の結果が掲載されています。</div>
 <label class="small" for="pastOfficialCheckStatus">JRA公式との照合状況（原資料を目視確認して選択）</label>
 <select id="pastOfficialCheckStatus"><option value="未照合">未照合</option><option value="照合済み">JRA公式と照合済み</option><option value="不一致">JRA公式と不一致・要調査</option></select>
 <label class="small" for="pastOfficialCheckNote">照合メモ（任意：確認した項目・差異など）</label><input id="pastOfficialCheckNote" placeholder="例：JRA結果PDFで着順・タイムを確認">
@@ -456,6 +456,8 @@ function addPastPerformance(){
  if(horseNumber!==null&&(!Number.isInteger(horseNumber)||horseNumber<1||horseNumber>18)){alert("馬番は1〜18です。");return;}
  if(lapTimes&&lapTimes.some(x=>!Number.isFinite(x)||x<8||x>30)){alert("ラップタイムは秒数をカンマ区切りで入力してください。");return;}
  const sourceType=value("pastSourceType");
+ const officialStatus=value("pastOfficialCheckStatus")||"未照合";
+ if((officialStatus==="照合済み"||officialStatus==="不一致")&&(!value("pastSourceUrl")||!value("pastOfficialCheckNote"))){alert("JRA照合を記録する場合は、確認した公式資料のURLと照合メモを入力してください。資料未確認の場合は「未照合」のまま保存してください。");return;}
  const existing=editingPastPerformanceId?pastPerformances.find(x=>x.id===editingPastPerformanceId):null;
  const record={
   id:existing?existing.id:"past-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),
@@ -465,7 +467,7 @@ function addPastPerformance(){
   jockey:value("pastJockey")||null,raceTime:value("pastRaceTime")||null,last3F,
   cornerOrder:value("pastCornerOrder")||null,lapTimes,
   source:{name:sourceType,type:sourceType==="JRA公式"?"official":sourceType==="JBISサーチ"?"crosscheck":sourceType==="吉馬ラボ"?"vendor_reference":sourceType==="スマート出馬表（参考）"?"reference":sourceType==="netkeiba補助"?"supplement":"manual",url:value("pastSourceUrl")||null,sourceRecordId:value("pastSourceRecordId")||null,publishedAt:value("pastSourcePublishedAt")||null,retrievedAt:new Date().toISOString()},
-  officialCheck:{status:value("pastOfficialCheckStatus")||"未照合",note:value("pastOfficialCheckNote")||null,checkedAt:(value("pastOfficialCheckStatus")==="照合済み"||value("pastOfficialCheckStatus")==="不一致")?(existing?.officialCheck?.status===value("pastOfficialCheckStatus")?existing.officialCheck.checkedAt:new Date().toISOString()):null},
+  officialCheck:{status:officialStatus,note:value("pastOfficialCheckNote")||null,checkedAt:(officialStatus==="照合済み"||officialStatus==="不一致")?(existing?.officialCheck?.status===officialStatus?existing.officialCheck.checkedAt:new Date().toISOString()):null},
   recordedAt:existing?.recordedAt||new Date().toISOString()
  };
  Object.assign(record,validatePastPerformanceRecord(record));
