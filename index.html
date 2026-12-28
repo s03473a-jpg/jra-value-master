@@ -135,6 +135,46 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <div class="card">
+<h2>過去走データ登録</h2>
+<div class="small">馬ごとに過去のレース結果を1件ずつ保存します。JRA公式資料を優先し、確認できない項目は空欄で構いません。登録データはこの端末内だけに保存されます。</div>
+<label class="small" for="pastHorseName">馬名</label>
+<input id="pastHorseName" placeholder="過去走の馬名">
+<label class="small" for="pastRaceDate">レース日</label>
+<input id="pastRaceDate" type="date">
+<label class="small" for="pastCourse">競馬場</label>
+<select id="pastCourse"><option>札幌</option><option>函館</option><option>福島</option><option>新潟</option><option>東京</option><option>中山</option><option>中京</option><option>京都</option><option>阪神</option><option>小倉</option></select>
+<div class="row" style="display:flex;gap:8px">
+<div style="flex:1"><label class="small" for="pastSurface">芝・ダート</label><select id="pastSurface"><option>芝</option><option>ダート</option><option>障害</option></select></div>
+<div style="flex:1"><label class="small" for="pastDistance">距離（m）</label><input id="pastDistance" type="number" min="1000" max="5000" step="100" placeholder="1600"></div>
+</div>
+<div class="row" style="display:flex;gap:8px">
+<div style="flex:1"><label class="small" for="pastFinish">着順</label><input id="pastFinish" type="number" min="1" max="30" placeholder="1"></div>
+<div style="flex:1"><label class="small" for="pastFieldSize">出走頭数</label><input id="pastFieldSize" type="number" min="1" max="30" placeholder="16"></div>
+<div style="flex:1"><label class="small" for="pastGoing">馬場</label><select id="pastGoing"><option value="">未確認</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></div>
+</div>
+<label class="small" for="pastCourseLayout">芝の使用コース</label>
+<select id="pastCourseLayout"><option value="">未確認</option><option>A</option><option>B</option><option>C</option><option>D</option><option value="対象外">対象外</option></select>
+<div class="row" style="display:flex;gap:8px">
+<div style="flex:1"><label class="small" for="pastFrame">枠番</label><input id="pastFrame" type="number" min="1" max="8" placeholder="任意"></div>
+<div style="flex:1"><label class="small" for="pastHorseNumber">馬番</label><input id="pastHorseNumber" type="number" min="1" max="18" placeholder="任意"></div>
+<div style="flex:1"><label class="small" for="pastWeight">斤量（kg）</label><input id="pastWeight" type="number" min="40" max="75" step="0.5" placeholder="任意"></div>
+</div>
+<label class="small" for="pastJockey">騎手</label><input id="pastJockey" placeholder="任意">
+<div class="row" style="display:flex;gap:8px">
+<div style="flex:1"><label class="small" for="pastRaceTime">走破タイム</label><input id="pastRaceTime" placeholder="例：1:32.5"></div>
+<div style="flex:1"><label class="small" for="pastLast3F">公式上がり3F（秒）</label><input id="pastLast3F" type="number" min="20" max="60" step="0.1" placeholder="例：33.8"></div>
+</div>
+<label class="small" for="pastCornerOrder">コーナー通過順位</label><input id="pastCornerOrder" placeholder="例：3-3-2-1">
+<label class="small" for="pastLapTimes">レースのハロンタイム（200mごと・カンマ区切り）</label><input id="pastLapTimes" placeholder="例：12.5,11.2,11.8,12.0">
+<label class="small" for="pastSourceType">データ出典</label>
+<select id="pastSourceType"><option value="JRA公式">JRA公式</option><option value="netkeiba補助">netkeiba補助</option><option value="その他・手入力">その他・手入力</option></select>
+<label class="small" for="pastSourceUrl">資料URL（任意）</label><input id="pastSourceUrl" type="url" placeholder="資料のURL">
+<button onclick="addPastPerformance()">過去走データを保存</button>
+<div id="pastPerformanceStatus" class="status">保存済み：0件</div>
+<div id="pastPerformanceList" class="small">まだ過去走データはありません。</div>
+</div>
+
+<div class="card">
 <h2>出走馬を登録</h2>
 <input id="horse" placeholder="馬名">
 <label class="small" for="commonMemo">この馬の共通メモ（次のレースにも引き継ぎ）</label>
@@ -316,6 +356,53 @@ function persist(key,value){
   return false;
  }
 }
+function addPastPerformance(){
+ const value=id=>document.getElementById(id).value.trim();
+ const horseName=value("pastHorseName"),raceDate=value("pastRaceDate");
+ const distance=Number(value("pastDistance"))||null;
+ const finishPosition=Number(value("pastFinish"))||null;
+ const fieldSize=Number(value("pastFieldSize"))||null;
+ const frameNumber=Number(value("pastFrame"))||null;
+ const horseNumber=Number(value("pastHorseNumber"))||null;
+ const carriedWeight=Number(value("pastWeight"))||null;
+ const last3F=Number(value("pastLast3F"))||null;
+ const lapText=value("pastLapTimes");
+ const lapTimes=lapText?lapText.split(",").map(x=>Number(x.trim())):null;
+ if(!horseName||!raceDate||!distance){alert("馬名・レース日・距離は入力してください。");return;}
+ if(!Number.isInteger(distance)||distance<1000||distance>5000){alert("距離を正しく入力してください。");return;}
+ if(finishPosition!==null&&(!Number.isInteger(finishPosition)||finishPosition<1||finishPosition>30)){alert("着順を確認してください。");return;}
+ if(fieldSize!==null&&(!Number.isInteger(fieldSize)||fieldSize<1||fieldSize>30)){alert("出走頭数を確認してください。");return;}
+ if(finishPosition!==null&&fieldSize!==null&&finishPosition>fieldSize){alert("着順が出走頭数を超えています。");return;}
+ if(frameNumber!==null&&(!Number.isInteger(frameNumber)||frameNumber<1||frameNumber>8)){alert("枠番は1〜8です。");return;}
+ if(horseNumber!==null&&(!Number.isInteger(horseNumber)||horseNumber<1||horseNumber>18)){alert("馬番は1〜18です。");return;}
+ if(lapTimes&&lapTimes.some(x=>!Number.isFinite(x)||x<8||x>30)){alert("ラップタイムは秒数をカンマ区切りで入力してください。");return;}
+ const sourceType=value("pastSourceType");
+ const record={
+  id:"past-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),
+  horseName,raceDate,course:value("pastCourse"),surface:value("pastSurface"),distance,
+  going:value("pastGoing")||null,courseLayout:value("pastCourseLayout")||null,
+  finishPosition,fieldSize,frameNumber,horseNumber,carriedWeight,
+  jockey:value("pastJockey")||null,raceTime:value("pastRaceTime")||null,last3F,
+  cornerOrder:value("pastCornerOrder")||null,lapTimes,
+  source:{name:sourceType,type:sourceType==="JRA公式"?"official":sourceType==="netkeiba補助"?"supplement":"manual",url:value("pastSourceUrl")||null,retrievedAt:new Date().toISOString()},
+  recordedAt:new Date().toISOString()
+ };
+ if(pastPerformances.some(x=>x.horseName===horseName&&x.raceDate===raceDate&&x.course===record.course&&x.distance===distance)){
+  if(!confirm("同じ馬・日付・競馬場・距離の記録が既にあります。別記録として追加しますか？"))return;
+ }
+ pastPerformances.unshift(record);
+ if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances.shift();return;}
+ document.getElementById("pastPerformanceStatus").textContent="保存済み："+pastPerformances.length+"件。今回の記録は予測計算にはまだ反映していません。";
+ renderPastPerformanceList();
+}
+function renderPastPerformanceList(){
+ const status=document.getElementById("pastPerformanceStatus"),list=document.getElementById("pastPerformanceList");
+ if(!status||!list)return;
+ status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
+ if(!pastPerformances.length){list.textContent="まだ過去走データはありません。";return;}
+ list.innerHTML=pastPerformances.slice(0,10).map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"</div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
+}
+
 function addHorse(){
  const name=document.getElementById("horse").value.trim();
  const horseNumber=Number(document.getElementById("horseNumber").value)||null;
@@ -639,7 +726,7 @@ document.getElementById("customDistance").addEventListener("input",updateCourseP
 updateCourseProfile();
 updateCourseChangeStatus();
 updateOfficialSourceStatus();
-showHorses();refreshPredictionSelect();showHistory();
+showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
 </script>
 </body>
 </html>
