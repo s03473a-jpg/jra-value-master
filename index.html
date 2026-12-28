@@ -940,6 +940,7 @@ function restoreBackup(){
  if(!persist("jraWindInfoV1",mergedWind)){persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
   predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
   renderWindStatus();
+  renderPastPerformanceList();
  document.getElementById("backupFile").value="";
  document.getElementById("restoreBackupButton").disabled=true;
  document.getElementById("backupStatus").textContent="統合完了：予測 "+predictions.length+"件／旧形式の結果 "+history.length+"件／過去走データ "+pastPerformances.length+"件。";
