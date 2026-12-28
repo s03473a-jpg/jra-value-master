@@ -162,7 +162,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="pastHorseName">馬名</label>
 <input id="pastHorseName" placeholder="過去走の馬名">
 <label class="small" for="pastRaceDate">レース日</label>
-<input id="pastRaceDate" type="date">
+<input id="pastRaceDate" type="text" inputmode="numeric" placeholder="YYYY-MM-DD（例：2026-12-01）" autocomplete="off" pattern="\\d{4}-\\d{2}-\\d{2}">
 <label class="small" for="pastCourse">競馬場</label>
 <select id="pastCourse"><option>札幌</option><option>函館</option><option>福島</option><option>新潟</option><option>東京</option><option>中山</option><option>中京</option><option>京都</option><option>阪神</option><option>小倉</option></select>
 <div class="row" style="display:flex;gap:8px">
