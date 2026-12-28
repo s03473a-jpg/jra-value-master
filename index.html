@@ -133,16 +133,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="small">コーナー通過順位・ラップタイムなど、JRA公式情報を補う候補データの確認に使います。現在は参照リンクのみで、自動取得・自動保存は未実装です。netkeibaの利用規約と公式FAQに従い、取得データをGitHubや公開ページへ転載・再配布しません。個人用の分析に限り、利用条件を確認した方法で取り扱います。</div>
 </div>
 
-<div class="card">
-<h2>JRA公式出馬表PDFの読み取り</h2>
-<div class="small">JRA公式「開催場別出馬表」PDFを端末で選択し、文字情報を抽出します。まずは馬名・騎手・馬番・枠番の読み取り元データを確認する段階です。誤登録を防ぐため、この段階では出走馬一覧や予測データへ自動登録しません。PDFファイルは端末内で処理し、GitHubへ送信しません。</div>
-<label class="small" for="jraRacecardPdfFile">JRA公式 出馬表PDF</label>
-<input id="jraRacecardPdfFile" type="file" accept="application/pdf,.pdf">
-<button id="extractRacecardPdfButton" onclick="extractJraRacecardPdf()" disabled>出馬表PDFを読み取る</button>
-<div id="racecardPdfStatus" class="status">出馬表PDF未選択</div>
-<div id="racecardPdfPreview" class="status" style="white-space:pre-wrap;max-height:360px;overflow:auto;display:none"></div>
-<div class="small">読み取り結果に文字化け・列の混在・馬名の欠落がないか確認してから、次段階でレース単位の馬番・馬名・騎手・斤量・枠番の対応付けを実装します。画像だけのPDFは文字抽出できない場合があります。</div>
-</div>
+
 
 <div class="card">
 <h2>JRA公式成績表PDFの取込</h2>
@@ -777,53 +768,6 @@ async function loadPdfJs(){
   document.head.appendChild(s);
  });
  return window.__pdfJsLoading;
-}
-let selectedJraRacecardPdf=null;
-document.getElementById("jraRacecardPdfFile").addEventListener("change",e=>{
- selectedJraRacecardPdf=e.target.files&&e.target.files[0]||null;
- document.getElementById("extractRacecardPdfButton").disabled=!selectedJraRacecardPdf;
- document.getElementById("racecardPdfPreview").style.display="none";
- document.getElementById("racecardPdfStatus").textContent=selectedJraRacecardPdf?
-  "選択済み："+selectedJraRacecardPdf.name+"（"+(selectedJraRacecardPdf.size/1024/1024).toFixed(2)+" MB）。JRA公式の出馬表PDFであることを確認してください。":"出馬表PDF未選択";
-});
-async function extractJraRacecardPdf(){
- if(!selectedJraRacecardPdf)return;
- const status=document.getElementById("racecardPdfStatus");
- const button=document.getElementById("extractRacecardPdfButton");
- if(selectedJraRacecardPdf.size>30*1024*1024){status.textContent="ファイルが30MBを超えています。小さいPDFを選択してください。";return;}
- button.disabled=true;status.textContent="出馬表PDFを解析しています…";
- try{
-  const pdfjs=await loadPdfJs();
-  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf=await pdfjs.getDocument({data:await selectedJraRacecardPdf.arrayBuffer()}).promise;
-  if(pdf.numPages>100)throw new Error("100ページを超えるPDFは一度に処理できません。");
-  const pages=[];
-  for(let n=1;n<=pdf.numPages;n++){
-   status.textContent="出馬表PDFを解析しています… "+n+" / "+pdf.numPages+" ページ";
-   const page=await pdf.getPage(n),tc=await page.getTextContent();
-   const positioned=tc.items.filter(x=>x.str&&x.str.trim()).map(x=>({text:x.str,x:x.transform[4],y:x.transform[5],w:x.width||0})).sort((a,b)=>b.y-a.y||a.x-b.x);
-   const grouped=[];
-   for(const item of positioned){
-    let line=grouped.find(r=>Math.abs(r.y-item.y)<=2.5);
-    if(!line){line={y:item.y,items:[]};grouped.push(line);}
-    line.items.push(item);
-   }
-   const lines=grouped.sort((a,b)=>b.y-a.y).map(r=>{
-    r.items.sort((a,b)=>a.x-b.x);
-    let out="",right=null;
-    for(const item of r.items){if(right!==null&&item.x-right>5)out+=" | ";out+=item.text;right=Math.max(right??item.x,item.x+item.w);}
-    return out.trim();
-   }).filter(Boolean);
-   pages.push("===== "+n+"ページ =====\n"+lines.join("\n"));
-  }
-  const output="ファイル名："+selectedJraRacecardPdf.name+"\nページ数："+pdf.numPages+"\n抽出日時："+new Date().toLocaleString("ja-JP")+"\n\n"+pages.join("\n\n");
-  const preview=document.getElementById("racecardPdfPreview");
-  preview.textContent=output.slice(0,24000)+(output.length>24000?"\n\n…表示は24,000文字までです。":"");
-  preview.style.display="block";
-  status.textContent="文字抽出完了："+pdf.numPages+"ページ／"+output.length.toLocaleString()+"文字。次は馬番・馬名・騎手の列対応を検証します。";
- }catch(err){
-  status.textContent="読み取りできませんでした："+(err&&err.message?err.message:"PDF解析エラー");
- }finally{button.disabled=!selectedJraRacecardPdf;}
 }
 async function extractJraPdf(){
  if(!selectedJraPdf)return;
