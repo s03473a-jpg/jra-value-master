@@ -882,8 +882,9 @@ function validateBackup(data){
  if(!data||data.app!=="JRA VALUE MASTER"||data.version!==1||!data.data||typeof data.data!=="object")return "このアプリの対応バックアップ形式ではありません。";
  const d=data.data;
  if(!Array.isArray(d.predictions)||!Array.isArray(d.history)||!d.commonMemos||typeof d.commonMemos!=="object"||Array.isArray(d.commonMemos))return "バックアップ内のデータ構造が正しくありません。";
- if(d.predictions.some(p=>!p||typeof p!=="object"||typeof p.id!=="string"||!Array.isArray(p.horses)))return "予測データに不正な項目があります。";
- if(d.pastPerformances!==undefined&&(!Array.isArray(d.pastPerformances)||d.pastPerformances.some(x=>!x||typeof x!=="object"||typeof x.id!=="string"||typeof x.horseName!=="string"||!x.source||typeof x.source!=="object")))return "過去走データに不正な項目があります。";
+ if(d.predictions.some(p=>!p||typeof p!=="object"||typeof p.id!=="string"||!p.id.trim()||!Array.isArray(p.horses)))return "予測データに不正な項目があります。";
+ if(d.predictions.some(p=>p.horses.some(h=>!h||typeof h!=="object"||typeof h.name!=="string"||!h.name.trim())))return "予測内の馬データに不正な項目があります。";
+ if(d.pastPerformances!==undefined&&(!Array.isArray(d.pastPerformances)||d.pastPerformances.some(x=>!x||typeof x!=="object"||typeof x.id!=="string"||!x.id.trim()||typeof x.horseName!=="string"||!x.horseName.trim()||!x.source||typeof x.source!=="object"||typeof x.source.name!=="string"||!x.source.name.trim())))return "過去走データに不正な項目があります。";
  if(d.windInfo!==undefined&&(!d.windInfo||typeof d.windInfo!=="object"||Array.isArray(d.windInfo)))return "風情報に不正な項目があります。";
   if(d.history.some(x=>!x||typeof x!=="object"))return "過去の結果データに不正な項目があります。";
  return "";
@@ -898,7 +899,14 @@ document.getElementById("backupFile").addEventListener("change",async e=>{
   const error=validateBackup(parsed);
   if(error){document.getElementById("backupStatus").textContent=error;return;}
   pendingBackup=parsed;
-  document.getElementById("backupStatus").textContent="確認OK：予測 "+parsed.data.predictions.length+"件／旧形式の結果 "+parsed.data.history.length+"件。復元時は既存記録を残して統合します。";
+  const d=parsed.data;
+  const pastCount=Array.isArray(d.pastPerformances)?d.pastPerformances.length:0;
+  const windCount=d.windInfo?1:0;
+  const predictionIds=d.predictions.map(x=>x.id);
+  const pastIds=(d.pastPerformances||[]).map(x=>x.id);
+  const duplicatePred=predictionIds.length-new Set(predictionIds).size;
+  const duplicatePast=pastIds.length-new Set(pastIds).size;
+  document.getElementById("backupStatus").textContent="確認OK：予測 "+d.predictions.length+"件／過去結果 "+d.history.length+"件／過去走 "+pastCount+"件／共通メモ "+Object.keys(d.commonMemos).length+"件／風情報 "+windCount+"件。バックアップ内の重複ID：予測 "+duplicatePred+"件・過去走 "+duplicatePast+"件（復元時はIDで統合）。既存データは原則保持します。";
   document.getElementById("restoreBackupButton").disabled=false;
  }catch(err){document.getElementById("backupStatus").textContent="ファイルを読み取れません。JSON形式のバックアップを選択してください。";}
 });
