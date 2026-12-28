@@ -187,8 +187,10 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="pastCornerOrder">コーナー通過順位</label><input id="pastCornerOrder" placeholder="例：3-3-2-1">
 <label class="small" for="pastLapTimes">レースのハロンタイム（200mごと・カンマ区切り）</label><input id="pastLapTimes" placeholder="例：12.5,11.2,11.8,12.0">
 <label class="small" for="pastSourceType">データ出典</label>
-<select id="pastSourceType"><option value="JRA公式">JRA公式</option><option value="netkeiba補助">netkeiba補助</option><option value="その他・手入力">その他・手入力</option></select>
-<label class="small" for="pastSourceUrl">資料URL（任意）</label><input id="pastSourceUrl" type="url" placeholder="資料のURL">
+<select id="pastSourceType"><option value="JRA公式">JRA公式</option><option value="JBISサーチ">JBISサーチ</option><option value="吉馬ラボ">吉馬ラボ</option><option value="スマート出馬表（参考）">スマート出馬表（参考）</option><option value="netkeiba補助">netkeiba補助</option><option value="その他・手入力">その他・手入力</option></select>
+<label class="small" for="pastSourceUrl">資料URL（任意・確認したページ）</label><input id="pastSourceUrl" type="url" placeholder="資料のURL">
+<div class="row" style="display:flex;gap:8px"><div style="flex:1"><label class="small" for="pastSourcePublishedAt">資料の掲載・更新日（確認できる場合）</label><input id="pastSourcePublishedAt" type="date"></div><div style="flex:1"><label class="small" for="pastSourceRecordId">資料側の識別番号（任意）</label><input id="pastSourceRecordId" placeholder="資料ID等"></div></div>
+<div class="small">確認日時は保存時に自動記録します。掲載日と確認日は別々に保持します。URLや資料IDは手動記録で、自動照合は行いません。</div>
 <button id="pastPerformanceSaveButton" onclick="addPastPerformance()">過去走データを保存</button>
 <button id="cancelPastPerformanceEditButton" class="secondary" onclick="cancelPastPerformanceEdit()" style="display:none">編集をキャンセル</button>
 <div id="pastPerformanceStatus" class="status">保存済み：0件</div>
@@ -398,7 +400,7 @@ function validatePastPerformanceRecord(record){
  if(record.last3F!==null&&(record.last3F<20||record.last3F>60))notes.push("上がり3Fの範囲を確認");
  if(record.raceTime&&!/^(?:\\d{1,2}:)?\\d{2}\\.\\d$/.test(record.raceTime))notes.push("走破タイムの表記を確認");
  if(record.cornerOrder&&!/^\\d+(?:[- ]\\d+)*$/.test(record.cornerOrder))notes.push("通過順位の表記を確認");
- if(["JRA公式","netkeiba補助"].includes(record.source?.name)&&!record.source?.url)notes.push("出典URL未登録。資料と照合してください");
+ if(record.source?.name!=="その他・手入力"&&!record.source?.url)notes.push("出典URL未登録。資料と照合してください");
  return {verificationStatus:notes.length?"要確認":"入力チェック済み・出典未照合",qualityNotes:notes,validationCheckedAt:new Date().toISOString()};
 }
 function addPastPerformance(){
@@ -430,7 +432,7 @@ function addPastPerformance(){
   finishPosition,fieldSize,frameNumber,horseNumber,carriedWeight,
   jockey:value("pastJockey")||null,raceTime:value("pastRaceTime")||null,last3F,
   cornerOrder:value("pastCornerOrder")||null,lapTimes,
-  source:{name:sourceType,type:sourceType==="JRA公式"?"official":sourceType==="netkeiba補助"?"supplement":"manual",url:value("pastSourceUrl")||null,retrievedAt:new Date().toISOString()},
+  source:{name:sourceType,type:sourceType==="JRA公式"?"official":sourceType==="JBISサーチ"?"crosscheck":sourceType==="吉馬ラボ"?"vendor_reference":sourceType==="スマート出馬表（参考）"?"reference":sourceType==="netkeiba補助"?"supplement":"manual",url:value("pastSourceUrl")||null,sourceRecordId:value("pastSourceRecordId")||null,publishedAt:value("pastSourcePublishedAt")||null,retrievedAt:new Date().toISOString()},
   recordedAt:existing?.recordedAt||new Date().toISOString()
  };
  Object.assign(record,validatePastPerformanceRecord(record));
@@ -456,7 +458,7 @@ function editPastPerformance(id){
  set("pastFrame",p.frameNumber);set("pastHorseNumber",p.horseNumber);set("pastWeight",p.carriedWeight);
  set("pastJockey",p.jockey);set("pastRaceTime",p.raceTime);set("pastLast3F",p.last3F);
  set("pastCornerOrder",p.cornerOrder);set("pastLapTimes",Array.isArray(p.lapTimes)?p.lapTimes.join(","):"");
- set("pastSourceType",p.source?.name||"その他・手入力");set("pastSourceUrl",p.source?.url);
+ set("pastSourceType",p.source?.name||"その他・手入力");set("pastSourceUrl",p.source?.url);set("pastSourcePublishedAt",p.source?.publishedAt);set("pastSourceRecordId",p.source?.sourceRecordId);
  document.getElementById("pastPerformanceSaveButton").textContent="変更を保存";
  document.getElementById("cancelPastPerformanceEditButton").style.display="block";
  document.getElementById("pastPerformanceStatus").textContent="編集中："+p.horseName+"（保存前に内容を確認してください）";
@@ -464,7 +466,7 @@ function editPastPerformance(id){
 }
 function cancelPastPerformanceEdit(){
  editingPastPerformanceId=null;
- ["pastHorseName","pastRaceDate","pastDistance","pastFinish","pastFieldSize","pastFrame","pastHorseNumber","pastWeight","pastJockey","pastRaceTime","pastLast3F","pastCornerOrder","pastLapTimes","pastSourceUrl"].forEach(id=>document.getElementById(id).value="");
+ ["pastHorseName","pastRaceDate","pastDistance","pastFinish","pastFieldSize","pastFrame","pastHorseNumber","pastWeight","pastJockey","pastRaceTime","pastLast3F","pastCornerOrder","pastLapTimes","pastSourceUrl","pastSourcePublishedAt","pastSourceRecordId"].forEach(id=>document.getElementById(id).value="");
  ["pastCourse","pastSurface","pastGoing","pastCourseLayout","pastSourceType"].forEach(id=>document.getElementById(id).selectedIndex=0);
  document.getElementById("pastPerformanceSaveButton").textContent="過去走データを保存";
  document.getElementById("cancelPastPerformanceEditButton").style.display="none";
@@ -811,9 +813,9 @@ function exportData(){
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
 }
 function exportPastPerformancesCSV(){
- const headers=["馬名","レース日","競馬場","芝・ダート","距離(m)","馬場状態","使用コース","着順","出走頭数","枠番","馬番","斤量(kg)","騎手","走破タイム","公式上がり3F(秒)","コーナー通過順位","レースラップ(秒)","出典","資料URL","記録日時","出典取得日時"];
+ const headers=["馬名","レース日","競馬場","芝・ダート","距離(m)","馬場状態","使用コース","着順","出走頭数","枠番","馬番","斤量(kg)","騎手","走破タイム","公式上がり3F(秒)","コーナー通過順位","レースラップ(秒)","出典","資料URL","記録日時","出典取得日時","資料掲載・更新日","出典側識別番号"];
  const rows=[headers];
- pastPerformances.forEach(p=>rows.push([p.horseName,p.raceDate,p.course,p.surface,p.distance,p.going,p.courseLayout,p.finishPosition,p.fieldSize,p.frameNumber,p.horseNumber,p.carriedWeight,p.jockey,p.raceTime,p.last3F,p.cornerOrder,Array.isArray(p.lapTimes)?p.lapTimes.join(","):"",p.source?.name,p.source?.url,p.recordedAt,p.source?.retrievedAt]));
+ pastPerformances.forEach(p=>rows.push([p.horseName,p.raceDate,p.course,p.surface,p.distance,p.going,p.courseLayout,p.finishPosition,p.fieldSize,p.frameNumber,p.horseNumber,p.carriedWeight,p.jockey,p.raceTime,p.last3F,p.cornerOrder,Array.isArray(p.lapTimes)?p.lapTimes.join(","):"",p.source?.name,p.source?.url,p.recordedAt,p.source?.retrievedAt,p.source?.publishedAt,p.source?.sourceRecordId]));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_past_performances.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
