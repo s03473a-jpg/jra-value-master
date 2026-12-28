@@ -286,14 +286,8 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <script>
-let horses=loadArray("jraHorsesV1");
-let predictions=loadArray("jraPredictionsV1");
-let history=loadArray("jraHistory");
-// 過去走データ。出典・取得日時を保持し、未取得値はnullのまま扱う。
-let pastPerformances=loadArray("jraPastPerformancesV1");
+let horses=[],predictions=[],history=[],pastPerformances=[],commonMemos={},windInfo=null;
 let editingPastPerformanceId=null;
-let commonMemos=loadObject("jraHorseMemosV1");
-let windInfo=loadObject('jraWindInfoV1');
 
 let lastCalculated=false;
 let editingHorseIndex=null;
@@ -385,6 +379,13 @@ function updateCourseProfile(){
 const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraHorseMemosV1","jraWindInfoV1"];
 const appStorageCache=new Map();
 let appStorageDb=null,appStorageReady=false,appStorageWriteQueue=Promise.resolve();
+// 保存先のキャッシュを初期化してから、画面データを読み込む。
+horses=loadArray("jraHorsesV1");
+predictions=loadArray("jraPredictionsV1");
+history=loadArray("jraHistory");
+pastPerformances=loadArray("jraPastPerformancesV1");
+commonMemos=loadObject("jraHorseMemosV1");
+windInfo=loadObject("jraWindInfoV1");
 function openAppStorageDb(){
  return new Promise((resolve,reject)=>{
   if(!window.indexedDB){reject(new Error("IndexedDBを利用できません"));return;}
