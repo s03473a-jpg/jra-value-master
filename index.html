@@ -509,6 +509,7 @@ function renderPastPerformanceList(){
  status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
  renderHorsePastSummary();
  renderPastPerformanceComparison();
+ renderTreasureScout();
  if(!pastPerformances.length){list.textContent="まだ過去走データはありません。";return;}
  list.innerHTML=pastPerformances.slice(0,10).map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"<div class='small'>入力確認："+escapeHTML(p.verificationStatus||"未チェック")+"｜JRA照合："+escapeHTML(p.officialCheck?.status||"未照合")+(p.officialCheck?.checkedAt?"（"+escapeHTML(new Date(p.officialCheck.checkedAt).toLocaleString("ja-JP"))+"）":"")+(p.officialCheck?.note?"｜"+escapeHTML(p.officialCheck.note):"")+(p.qualityNotes?.length?"｜"+escapeHTML(p.qualityNotes.join("・")):"")+"</div><div style='display:flex;gap:8px;margin-top:8px'><button class='secondary' onclick='editPastPerformance("+JSON.stringify(p.id)+")'>編集</button><button class='secondary' onclick='deletePastPerformance("+JSON.stringify(p.id)+")'>削除</button></div></div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
 }
