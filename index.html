@@ -38,7 +38,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="card">
 <h2>レース情報</h2>
 <label class="small" for="raceDate">開催日</label>
-<input id="raceDate" type="date">
+<input id="raceDate" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY/MM/DD（例：2026/12/29）" autocomplete="off">
 <input id="race" placeholder="例：11R 有馬記念">
 <label class="small" for="course">競馬場</label>
 <select id="course">
@@ -833,7 +833,8 @@ function showHorses(){
 function savePrediction(){
  if(!lastCalculated||!horses.length){alert("先に勝率・期待値を計算してください。");return;}
  const race=document.getElementById("race").value.trim();
- const date=document.getElementById("raceDate").value;
+ const date=normalizeRaceDate(document.getElementById("raceDate").value);
+ if(!date){alert("開催日を YYYY/MM/DD 形式で正しく入力してください。");return;}
  const distance=getSelectedDistance()||null;
  if(!race){alert("レース名を入力してください。");return;}
  const now=new Date();
@@ -1141,9 +1142,23 @@ function escapeHTML(s){
 }
 document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
 document.getElementById("horse").addEventListener("input",renderHorsePastSummary);
-document.getElementById("raceDate").value=new Date().toLocaleDateString("sv-SE");
+function normalizeRaceDate(value){
+ const v=String(value||"").trim().replace(/[.]/g,"/").replace(/-/g,"/");
+ const m=v.match(/^(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2})$/);
+ if(!m)return null;
+ const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),dt=new Date(y,mo-1,d);
+ if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return null;
+ return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+}
+function formatRaceDate(value){
+ const iso=normalizeRaceDate(value);
+ return iso?iso.replace(/-/g,"/"):String(value||"");
+}
+const raceDateInput=document.getElementById("raceDate");
+raceDateInput.value=formatRaceDate(new Date().toLocaleDateString("sv-SE"));
+raceDateInput.addEventListener("input",()=>{updateOfficialSourceStatus();});
 function updateOfficialSourceStatus(){
- const date=document.getElementById("raceDate").value||"開催日未設定";
+ const date=formatRaceDate(raceDateInput.value)||"開催日未設定";
  const course=document.getElementById("course").value;
  const race=document.getElementById("race").value.trim()||"レース名未入力";
  document.getElementById("officialSourceStatus").textContent=date+"｜"+course+"｜"+race+" の公式資料を上のリンクから確認してください。自動取込は未実装です。";
