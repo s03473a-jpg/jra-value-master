@@ -585,10 +585,19 @@ function getCanonicalHorsePastRows(name){
   if(!groups.has(key))groups.set(key,[]);
   groups.get(key).push(p);
  });
- const rows=[];let conflicts=0,incomplete=0;
+ const rows=[];let conflicts=0,incomplete=0,pendingJra=0;
  groups.forEach(group=>{
+  // JRA公式は利用者が原資料を確認済みとした記録だけを確定採用する。
+  // 未照合・不一致のJRA記録は確定データに使わず、補助出典へフォールバックする。
+  const eligible={
+   "JRA公式":group.filter(p=>p.source?.name==="JRA公式"&&p.officialCheck?.status==="照合済み"),
+   "JBISサーチ":group.filter(p=>p.source?.name==="JBISサーチ"),
+   "吉馬ラボ":group.filter(p=>p.source?.name==="吉馬ラボ")
+  };
+  if(group.some(p=>p.source?.name==="JRA公式"&&p.officialCheck?.status!=="照合済み"))pendingJra++;
   let pool=[];
-  for(const source of priority){const sourceRows=group.filter(p=>p.source?.name===source);if(sourceRows.length){pool=sourceRows;break;}}
+  for(const source of priority){if(eligible[source].length){pool=eligible[source];break;}}
+  if(!pool.length){incomplete++;return;}
   const valid=pool.filter(p=>Number.isInteger(Number(p.finishPosition))&&Number(p.finishPosition)>0&&Number.isInteger(Number(p.fieldSize))&&Number(p.fieldSize)>1&&Number(p.finishPosition)<=Number(p.fieldSize));
   const values=new Set(valid.map(p=>Number(p.finishPosition)+"/"+Number(p.fieldSize)));
   if(values.size>1){conflicts++;return;}
@@ -596,7 +605,7 @@ function getCanonicalHorsePastRows(name){
   rows.push(valid[0]);
  });
  rows.sort((a,b)=>(b.raceDate||"").localeCompare(a.raceDate||""));
- return {rows,conflicts,incomplete,total:groups.size};
+ return {rows,conflicts,incomplete,total:groups.size,pendingJra};
 }
 function renderHorsePastSummary(){
  const box=document.getElementById("horsePastSummary"),name=document.getElementById("horse")?.value.trim()||"";
@@ -617,7 +626,7 @@ function renderHorsePastSummary(){
  const recent=rows.slice(0,5),metric=(label,list)=>"<div class='small'>"+label+"："+pct(avg(list))+"（"+list.length+"走）</div>";
  const counts={};rows.forEach(p=>{const n=p.source?.name||"不明";counts[n]=(counts[n]||0)+1;});
  const confidence=n=>n>=5?"参考件数あり":n>=2?"少数・参考":"データ不足";
- box.innerHTML="<b>【過去走からの参考評価】</b><div class='small'>登録 "+raw.length+"件｜評価に採用 "+rows.length+"走｜出典別："+escapeHTML(Object.entries(counts).map(([n,v])=>n+" "+v+"走").join("／"))+"｜出典間の不一致で除外 "+data.conflicts+"件｜着順・頭数不足 "+data.incomplete+"件</div><div class='small'>1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+pct(ranked.length?wins/ranked.length*100:null)+"｜複勝率 "+pct(ranked.length?top3/ranked.length*100:null)+"｜平均着順 "+(ranked.length?(ranked.reduce((n,p)=>n+Number(p.finishPosition),0)/ranked.length).toFixed(2):"算出不可")+"</div><div class='small'>着順パフォーマンス参考値：全体 "+pct(avg(rows))+"</div><b>【今回条件との相性】</b>"+metric(course+"・競馬場",byCourse)+"<div class='small'>データ量："+confidence(byCourse.length)+"</div>"+metric(surface+"別",bySurface)+"<div class='small'>データ量："+confidence(bySurface.length)+"</div>"+metric(distance+"m±200m・距離帯",byDistance)+"<div class='small'>データ量："+confidence(byDistance.length)+"</div>"+metric("今回条件の複合実績",byCondition)+"<div class='small'>データ量："+confidence(byCondition.length)+"</div>"+metric("直近最大5走",recent)+"<b>【時計・展開の参考指標】</b>"+(()=>{const timed=byCondition.filter(p=>Number.isFinite(Number(p.last3F))&&Number(p.last3F)>=20&&Number(p.last3F)<=60);const mean=timed.length?timed.reduce((a,p)=>a+Number(p.last3F),0)/timed.length:null;const recentDetail=rows.slice(0,3).map(p=>escapeHTML(p.raceDate)+"："+(p.raceTime?escapeHTML(p.raceTime):"走破タイム未登録")+"／上がり3F "+(p.last3F!=null?escapeHTML(p.last3F)+"秒":"未登録")+"／通過 "+(p.cornerOrder?escapeHTML(p.cornerOrder):"未登録"));return "<div class='small'>今回条件の近似距離（±200m）における上がり3F平均："+(mean===null?"算出不可":mean.toFixed(1)+"秒")+"（有効 "+timed.length+"走）</div><div class='small'>直近3走の記録："+(recentDetail.length?recentDetail.join("<br>"):"なし")+"</div>";})()+"<div class='small'>※同一レースはJRA公式を優先し、JRA記録がない場合のみJBISサーチ、吉馬ラボを参照します。優先出典内で着順・頭数が食い違うレースは集計から除外。参考値＝（出走頭数−着順）÷（出走頭数−1）×100。上がり3F平均は今回条件と同一競馬場・馬場種別・距離±200mの記録のみを表示する参考値で、馬場差・展開差は未補正です。走破タイムは距離・馬場差があるため平均化せず、直近記録を個別表示します。通過順位は原記録を表示し、脚質を自動推定しません。件数が少ない場合は評価を保留してください。勝率・期待値には未反映です。</div>";
+ box.innerHTML="<b>【過去走からの参考評価】</b><div class='small'>登録 "+raw.length+"件｜評価に採用 "+rows.length+"走｜出典別："+escapeHTML(Object.entries(counts).map(([n,v])=>n+" "+v+"走").join("／"))+"｜出典間の不一致で除外 "+data.conflicts+"件｜未照合・不一致のJRA記録 "+data.pendingJra+"件（確定集計から保留）｜着順・頭数不足 "+data.incomplete+"件</div><div class='small'>1着 "+wins+"回｜3着以内 "+top3+"回｜勝率 "+pct(ranked.length?wins/ranked.length*100:null)+"｜複勝率 "+pct(ranked.length?top3/ranked.length*100:null)+"｜平均着順 "+(ranked.length?(ranked.reduce((n,p)=>n+Number(p.finishPosition),0)/ranked.length).toFixed(2):"算出不可")+"</div><div class='small'>着順パフォーマンス参考値：全体 "+pct(avg(rows))+"</div><b>【今回条件との相性】</b>"+metric(course+"・競馬場",byCourse)+"<div class='small'>データ量："+confidence(byCourse.length)+"</div>"+metric(surface+"別",bySurface)+"<div class='small'>データ量："+confidence(bySurface.length)+"</div>"+metric(distance+"m±200m・距離帯",byDistance)+"<div class='small'>データ量："+confidence(byDistance.length)+"</div>"+metric("今回条件の複合実績",byCondition)+"<div class='small'>データ量："+confidence(byCondition.length)+"</div>"+metric("直近最大5走",recent)+"<b>【時計・展開の参考指標】</b>"+(()=>{const timed=byCondition.filter(p=>Number.isFinite(Number(p.last3F))&&Number(p.last3F)>=20&&Number(p.last3F)<=60);const mean=timed.length?timed.reduce((a,p)=>a+Number(p.last3F),0)/timed.length:null;const recentDetail=rows.slice(0,3).map(p=>escapeHTML(p.raceDate)+"："+(p.raceTime?escapeHTML(p.raceTime):"走破タイム未登録")+"／上がり3F "+(p.last3F!=null?escapeHTML(p.last3F)+"秒":"未登録")+"／通過 "+(p.cornerOrder?escapeHTML(p.cornerOrder):"未登録"));return "<div class='small'>今回条件の近似距離（±200m）における上がり3F平均："+(mean===null?"算出不可":mean.toFixed(1)+"秒")+"（有効 "+timed.length+"走）</div><div class='small'>直近3走の記録："+(recentDetail.length?recentDetail.join("<br>"):"なし")+"</div>";})()+"<div class='small'>※同一レースはJRA公式を優先し、JRA記録がない場合のみJBISサーチ、吉馬ラボを参照します。優先出典内で着順・頭数が食い違うレースは集計から除外。参考値＝（出走頭数−着順）÷（出走頭数−1）×100。上がり3F平均は今回条件と同一競馬場・馬場種別・距離±200mの記録のみを表示する参考値で、馬場差・展開差は未補正です。走破タイムは距離・馬場差があるため平均化せず、直近記録を個別表示します。通過順位は原記録を表示し、脚質を自動推定しません。件数が少ない場合は評価を保留してください。勝率・期待値には未反映です。</div>";
 }
 function renderTreasureScout(){
  const box=document.getElementById("treasureScout");if(!box)return;
