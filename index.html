@@ -294,7 +294,7 @@ let pastPerformances=loadArray("jraPastPerformancesV1");
 let editingPastPerformanceId=null;
 let commonMemos=loadObject("jraHorseMemosV1");
 let windInfo=loadObject('jraWindInfoV1');
-if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
+
 let lastCalculated=false;
 let editingHorseIndex=null;
 
@@ -381,21 +381,76 @@ function updateCourseProfile(){
  document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+metrics+"</b>"+distanceText+routeText+"<br><b>コース形状：</b>"+detail+"<br><span class='small'>直線距離・高低差はJRA公式コースデータのAコース基準値です。京都は使用コース（A〜D）により直線距離が変わる場合があります。脚質への影響や当日の馬場バイアスを示すものではありません。</span>";
  document.getElementById("courseOfficialLink").href=fact.url;
 }
-function loadArray(key){
- try{
-  const value=JSON.parse(localStorage.getItem(key)||"[]");
-  return Array.isArray(value)?value:[];
- }catch(e){return [];}
+// IndexedDBを主保存先にし、旧localStorageから初回移行する。
+const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraHorseMemosV1","jraWindInfoV1"];
+const appStorageCache=new Map();
+let appStorageDb=null,appStorageReady=false,appStorageWriteQueue=Promise.resolve();
+function openAppStorageDb(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB){reject(new Error("IndexedDBを利用できません"));return;}
+  const request=indexedDB.open("JRA_VALUE_MASTER_DB",1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("appData"))db.createObjectStore("appData",{keyPath:"key"});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error("IndexedDBを開けません"));
+  request.onblocked=()=>reject(new Error("IndexedDBの初期化がブロックされました"));
+ });
 }
-function loadObject(key){try{const value=JSON.parse(localStorage.getItem(key)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch(e){return {};}}
-function persist(key,value){
- try{
-  localStorage.setItem(key,JSON.stringify(value));
-  return true;
- }catch(e){
-  alert("端末内への保存に失敗しました。ブラウザの空き容量や設定を確認してください。");
-  return false;
+function readAppStorage(db,key){
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction("appData","readonly").objectStore("appData").get(key);
+  req.onsuccess=()=>resolve(req.result?{found:true,value:req.result.value}:{found:false});
+  req.onerror=()=>reject(req.error||new Error("IndexedDB読み込み失敗"));
+ });
+}
+function writeAppStorage(db,key,value){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("appData","readwrite");
+  tx.objectStore("appData").put({key,value});
+  tx.oncomplete=()=>resolve();
+  tx.onerror=()=>reject(tx.error||new Error("IndexedDB保存失敗"));
+  tx.onabort=()=>reject(tx.error||new Error("IndexedDB保存中断"));
+ });
+}
+async function initializeStorage(){
+ appStorageDb=await openAppStorageDb();
+ const migrated=[];
+ for(const key of APP_STORAGE_KEYS){
+  const stored=await readAppStorage(appStorageDb,key);
+  if(stored.found){appStorageCache.set(key,stored.value);continue;}
+  let legacy=null;
+  try{const raw=localStorage.getItem(key);if(raw!==null)legacy=JSON.parse(raw);}catch(e){}
+  const fallback=key==="jraHorseMemosV1"||key==="jraWindInfoV1"?{}:[];
+  const value=legacy===null?fallback:legacy;
+  appStorageCache.set(key,value);
+  await writeAppStorage(appStorageDb,key,value);
+  if(legacy!==null)migrated.push(key);
  }
+ appStorageReady=true;
+ console.info("JRA VALUE MASTER: IndexedDB ready; migrated:",migrated);
+}
+function loadArray(key){
+ let value=appStorageCache.has(key)?appStorageCache.get(key):null;
+ if(value===null){try{value=JSON.parse(localStorage.getItem(key)||"[]");}catch(e){value=[];}}
+ return Array.isArray(value)?value:[];
+}
+function loadObject(key){
+ let value=appStorageCache.has(key)?appStorageCache.get(key):null;
+ if(value===null){try{value=JSON.parse(localStorage.getItem(key)||"{}");}catch(e){value={};}}
+ return value&&typeof value==="object"&&!Array.isArray(value)?value:{};
+}
+function persist(key,value){
+ const previous=appStorageCache.get(key);
+ appStorageCache.set(key,value);
+ if(!appStorageReady){
+  try{localStorage.setItem(key,JSON.stringify(value));return true;}
+  catch(e){appStorageCache.set(key,previous);alert("端末内への保存に失敗しました。ブラウザの空き容量や設定を確認してください。");return false;}
+ }
+ appStorageWriteQueue=appStorageWriteQueue.then(()=>writeAppStorage(appStorageDb,key,value)).catch(e=>{
+  console.error("IndexedDB保存エラー:",key,e);
+  appStorageCache.set(key,previous);
+  alert("IndexedDBへの保存に失敗しました。操作を止め、JSONバックアップを確認してください。");
+ });
+ return true;
 }
 function validatePastPerformanceRecord(record){
  const notes=[];
@@ -1109,7 +1164,24 @@ document.getElementById("distance").addEventListener("change",()=>{
  updateCourseProfile();renderTreasureScout();
 });
 document.getElementById("customDistance").addEventListener("input",()=>{updateCourseProfile();renderTreasureScout();});
-updateCourseProfile();
+// 初期化中は操作を受け付けず、IndexedDBからの読込・旧データ移行後に画面を有効化する。
+document.body.style.pointerEvents="none";
+const storageNotice=document.createElement("div");
+storageNotice.id="storageInitNotice";
+storageNotice.className="status";
+storageNotice.textContent="端末内データを確認しています…";
+document.querySelector("header").appendChild(storageNotice);
+initializeStorage().then(()=>{
+ horses=loadArray("jraHorsesV1");
+ predictions=loadArray("jraPredictionsV1");
+ history=loadArray("jraHistory");
+ pastPerformances=loadArray("jraPastPerformancesV1");
+ commonMemos=loadObject("jraHorseMemosV1");
+ windInfo=loadObject("jraWindInfoV1");
+ if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
+ storageNotice.textContent="端末内データ保存：IndexedDB（移行確認済み）";
+ document.body.style.pointerEvents="auto";
+ updateCourseProfile();
 updateWindSourceLink();
 if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||"";}
 renderWindStatus();
@@ -1118,6 +1190,20 @@ if(!windInfo||!windInfo.manualOverride)fetchWindForecast(false);
 updateCourseChangeStatus();
 updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
+}).catch(e=>{
+ console.error("IndexedDB初期化失敗:",e);
+ storageNotice.textContent="IndexedDBを利用できません。既存のlocalStorageデータで動作しています。大容量データの保存には対応できない場合があります。";
+ document.body.style.pointerEvents="auto";
+ updateCourseProfile();
+updateWindSourceLink();
+if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||"";}
+renderWindStatus();
+configureWindAutoRefresh();
+if(!windInfo||!windInfo.manualOverride)fetchWindForecast(false);
+updateCourseChangeStatus();
+updateOfficialSourceStatus();
+showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
+});
 </script>
 </body>
 </html>
