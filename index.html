@@ -1144,9 +1144,9 @@ document.getElementById("horse").addEventListener("change",()=>{const n=document
 document.getElementById("horse").addEventListener("input",renderHorsePastSummary);
 function normalizeRaceDate(value){
  const v=String(value||"").trim().replace(/[.]/g,"/").replace(/-/g,"/");
- const m=v.match(/^(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2})$/);
- if(!m)return null;
- const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),dt=new Date(y,mo-1,d);
+ const parts=v.split("/");
+ if(parts.length!==3||!/^[0-9]{4}$/.test(parts[0])||!/^[0-9]{1,2}$/.test(parts[1])||!/^[0-9]{1,2}$/.test(parts[2]))return null;
+ const y=Number(parts[0]),mo=Number(parts[1]),d=Number(parts[2]),dt=new Date(y,mo-1,d);
  if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return null;
  return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
 }
