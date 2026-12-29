@@ -696,7 +696,7 @@ function parseJraPrintPageToTsv(raw){
  const horses=t.slice(hi+1).filter(r=>/^\d+$/.test(v(r,c.p))&&v(r,c.horse)),field=horses.length;
  // JRA印刷表では馬体重の増減が独立セルになり、見出し末尾に空セルが残る形式がある。
  // その場合、馬体重より後ろの調教師名・人気はデータ行だけ1列右へずれる。
- const first=horses[0]||[],tailShift=/^[+\-＋－]?\d+$/.test(v(first,c.body+1))&&/^\d+$/.test(v(first,c.trainer))&&!!v(first,c.trainer+1)?1:0;
+ const first=horses[0]||[],tailShift=/^[+\-＋－]?\d+$/.test(v(first,c.body+1))&&!!v(first,c.trainer+1)&&/^\d+$/.test(v(first,c.pop+1))?1:0;
  horses.forEach((r,i)=>{const bc=v(r,c.body),bm=bc.match(/^([\d,]+)\s*(?:\(([+\-＋－]?\d+)\)|（([+\-＋－]?\d+)）)?$/),body=bm?bm[1].replace(/,/g,""):bc;
  const change=bm?(bm[2]||bm[3]||""):(v(r,c.body+1)&&/^[+\-＋－]?\d+$/.test(v(r,c.body+1))?v(r,c.body+1):"");
  const trainer=v(r,c.trainer+tailShift),pop=v(r,c.pop+tailShift),carried=v(r,c.w).replace(/[▲△]/g,"");
