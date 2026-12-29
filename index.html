@@ -696,9 +696,29 @@ function parseJraPrintPageToTsv(raw){
  const before=all.split("コース")[0],am=before.match(/(\d+歳(?:以上|以下)?)/),cond=am?before.slice(before.lastIndexOf(am[1])):before;
  const age=am?am[1]:"",klass=(cond.match(/(新馬|未勝利|オープン|\d勝クラス|\d勝)/)||[])[1]||"",sex=/牝/.test(cond)?"牝馬限定":/牡/.test(cond)?"牡馬限定":/混合/.test(cond)?"牡牝混合":"",designation=/特指/.test(cond)?"特指":/指定/.test(cond)?"指定":"",weight=(cond.match(/(馬齢|定量|ハンデ)/)||[])[1]||"";
  const weather=(all.match(/天候[：:\s]+([^\s　]+)/)||[])[1]||"",going=(all.match(/(?:芝|ダート)[：:\s]+(良|稍重|重|不良)/)||[])[1]||"";
- let lap=(all.match(/(?:ハロンタイム|ラップタイム)[^\n\d]*((?:\d{1,2}\.\d\s*[-－ー−‐‑‒–—]\s*)+\d{1,2}\.\d)/)||[])[1]||"";if(!lap)lap=(all.match(/((?:\d{1,2}\.\d\s*[-－ー−‐‑‒–—]\s*){4,}\d{1,2}\.\d)/)||[])[1]||"";
- const laps=lap.split(/[-－ー−‐‑‒–—]/).map(x=>x.trim()).filter(x=>/^\d+(?:\.\d+)?$/.test(x)).join(",");
- parsedJraPrintRaceLapTimes=laps?laps.split(",").map(Number).filter(Number.isFinite):[];
+ // JRA印刷用ページでは「ハロンタイム」の値が、ハイフン区切り・空白区切り・複数行のいずれでも出力されることがある。
+ // ラベル直後の連続した行だけを対象にし、馬ごとのタイム等を誤ってラップとして拾わない。
+ const lapLabelIndex=all.search(/ハロンタイム|ラップタイム/);
+ let lapValues=[];
+ if(lapLabelIndex>=0){
+  const afterLabel=all.slice(lapLabelIndex).replace(/^(?:ハロンタイム|ラップタイム)/,"");
+  const lapLines=afterLabel.split(/\r?\n/);
+  let lapArea="";
+  for(let li=0;li<Math.min(lapLines.length,4);li++){
+   const line=lapLines[li].trim();
+   if(!line){if(lapArea)break;continue;}
+   if(li>0&&/(?:通過|コーナー|払戻|着順|馬名)/.test(line))break;
+   lapArea+=" "+line;
+   if((lapArea.match(/\d{1,2}\.\d{1,2}/g)||[]).length>=18)break;
+  }
+  lapValues=(lapArea.match(/\d{1,2}\.\d{1,2}/g)||[]).map(Number).filter(Number.isFinite);
+ }
+ // ラベルが省略された形式に限り、従来のハイフン区切り検出を補助的に使う。
+ if(lapValues.length<5&&lapLabelIndex<0){
+  const fallback=(all.match(/((?:\d{1,2}\.\d{1,2}\s*[-－ー−‐‑‒–—]\s*){4,}\d{1,2}\.\d{1,2})/)||[])[1]||"";
+  lapValues=fallback.split(/[-－ー−‐‑‒–—]/).map(x=>Number(x.trim())).filter(Number.isFinite);
+ }
+ parsedJraPrintRaceLapTimes=lapValues.length>=5?lapValues:[];
  const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム"],out=[headers.join("\t")];
  const horses=t.slice(hi+1).filter(r=>/^\d+$/.test(v(r,c.p))&&v(r,c.horse)),field=horses.length;
  // JRA印刷表では馬体重の増減が独立セルになり、見出し末尾に空セルが残る形式がある。
