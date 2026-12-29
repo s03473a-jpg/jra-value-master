@@ -244,6 +244,8 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div id="pastPerformanceList" class="small">まだ過去走データはありません。</div>
 <div id="pastPerformanceComparison" class="status">複数出典の照合結果はここに表示されます。</div>
 <button class="secondary" onclick="exportPastPerformancesCSV()">この欄の過去走データをCSV保存</button>
+<button class="secondary" onclick="exportRaceRecordsCSV()">レース共通情報・全体ラップをCSV保存</button>
+<div id="raceRecordsList" class="small">レース共通情報：まだ登録されていません。</div>
 <div class="small">CSV保存はデータが0件でも実行できます。編集・削除は、保存済みデータごとに表示されます。</div>
 </div>
 
@@ -866,6 +868,7 @@ function renderPastPerformanceList(){
  const status=document.getElementById("pastPerformanceStatus"),list=document.getElementById("pastPerformanceList");
  if(!status||!list)return;
  status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
+ const raceList=document.getElementById("raceRecordsList");if(raceList)raceList.textContent="レース共通情報："+raceRecords.length+"件（全体ラップはレース単位で保存）"+(raceRecords.length?"\\n"+raceRecords.slice(0,10).map(r=>r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R "+(r.distance||"")+"m｜"+(r.lapTimes||[]).join(", ")).join("\\n"):"");
  renderHorsePastSummary();
  renderPastPerformanceComparison();
  renderTreasureScout();
@@ -1399,6 +1402,14 @@ function exportData(){
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
+}
+function exportRaceRecordsCSV(){
+ const headers=["レース日","競馬場","レース番号","芝・ダート","距離(m)","馬場状態","天候","出走頭数","全体ラップ(秒)","出典","記録日時"];
+ const rows=[headers];
+ raceRecords.forEach(r=>rows.push([r.raceDate,r.course,r.raceNumber,r.surface,r.distance,r.going,r.weather,r.fieldSize,(r.lapTimes||[]).join(","),r.sourceName,r.recordedAt]));
+ const csv="\\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="jra_race_records.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportPastPerformancesCSV(){
  const headers=["馬名","レース日","競馬場","芝・ダート","距離(m)","馬場状態","使用コース","着順","出走頭数","枠番","馬番","斤量(kg)","騎手","走破タイム","公式上がり3F(秒)","コーナー通過順位","出典","資料URL","記録日時","出典取得日時","資料掲載・更新日","出典側識別番号","JRA公式照合状況","JRA公式照合日時","JRA公式照合メモ"];
