@@ -556,7 +556,7 @@ function parsePastPerformanceCsv(text){
   else if(c==='"')quoted=true;
   else if(c===","){row.push(cell);cell="";}
   else if(c==="\n"){row.push(cell);rows.push(row);row=[];cell="";}
-  else if(c!=="\\r")cell+=c;
+  else if(c!=="\r")cell+=c;
  }
  if(cell.length||row.length){row.push(cell);rows.push(row);}
  return rows.filter(r=>r.some(v=>String(v).trim()!==""));
@@ -607,7 +607,7 @@ function previewPastPerformanceCsv(){
    preview.style.display="block";
    preview.textContent="読込行："+pastPerformanceCsvRows.length+"件\n登録可能："+(pastPerformanceCsvRows.length-invalid.length-dup.length)+"件\n重複候補："+dup.length+"件（登録対象外）\n入力エラー："+invalid.length+"件\n"+invalid.slice(0,12).map(x=>"行"+x.row+"："+x.errors.join("・")).join("\n");
    status.textContent="内容を確認してください。出典の真正性は自動確認していません。";
-   btn.disabled=!pastPerformanceCsvRows.some(x=>!x.errors.length&&!pastPerformances.some(p=>p.horseName===x.record.horseName&&p.raceDate===x.record.raceDate&&p.course===x.record.course&&p.distance===x.record.distance));
+   btn.disabled=!pastPerformanceCsvRows.some(x=>!x.errors.length&&!dup.includes(x));
   }catch(e){pastPerformanceCsvRows=[];preview.style.display="none";status.textContent="CSV確認エラー："+e.message;btn.disabled=true;}
  };
  reader.onerror=()=>{status.textContent="CSVを読み込めませんでした。";btn.disabled=true;};
