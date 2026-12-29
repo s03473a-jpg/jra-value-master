@@ -148,7 +148,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div style="margin-top:12px">
 <div class="small">JRA公式の出馬表をコピーして、下の枠に貼り付けてください。馬名・馬番・枠番・斤量・騎手・単勝オッズを読み取り、登録済みの過去走データと自動照合します。馬名などの手入力は不要です。</div>
 <label class="small" for="entryCardText"><b>ここに貼り付け</b>（JRA公式出馬表をコピーして下の枠をタップ）</label>
-<textarea id="entryCardText" rows="8" placeholder="JRA公式出馬表をコピーして、ここに貼り付けてください"></textarea>
+<textarea id="entryCardText" rows="8" oninput="updateEntryCardInputStatus()" placeholder="出馬表をコピーして、ここに貼り付けてください"></textarea>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
 <button type="button" onclick="previewEntryCard()">貼り付け内容を確認</button>
 <button type="button" class="secondary" onclick="clearEntryCard()">入力をクリア</button>
@@ -1402,6 +1402,38 @@ function renderTreasureScout(){
  }).sort((a,b)=>(b.candidate-a.candidate)||(b.condition??-1)-(a.condition??-1)||b.n-a.n);
  const pct=x=>x===null?"データなし":x.toFixed(1)+"%";
  box.innerHTML="<b>【お宝馬スカウター】</b><div><b>今回条件："+escapeHTML(course)+"・"+escapeHTML(surface)+"・"+distance+"m±200m</b></div><div class='small'>暫定抽出ルール：該当条件2走以上・着順パフォーマンス70%以上・入力オッズ5.0倍以上。能力や勝率を推定するモデルではなく、過去実績とオッズの組合せから確認対象を絞る補助機能です。</div><table><tr><th>馬名</th><th>オッズ</th><th>条件実績</th><th>条件件数</th><th>データ品質</th><th>採用出典</th><th>JRA照合・入力確認</th><th>判定</th></tr>"+rows.map(x=>"<tr><td>"+escapeHTML(x.name)+"</td><td>"+(Number.isFinite(Number(x.odds))?Number(x.odds).toFixed(1):"未入力")+"</td><td>"+pct(x.condition)+"</td><td>"+x.n+"</td><td>採用 "+x.usedCount+"走／元データ "+x.rawCount+"件<div class=\'small\'>不一致除外 "+x.conflicts+"件・着順/頭数不足 "+x.incomplete+"件</div></td><td>"+Object.entries(x.sourceCounts).map(([k,v])=>escapeHTML(k)+" "+v+"走").join("／")+"</td><td>JRA照合済み "+x.jraChecked+"件・未照合 "+x.jraUnverified+"件・不一致 "+x.jraMismatch+"件<div class='small'>JRA記録合計 "+x.jraTotal+"件／入力要確認 "+x.needsReview+"件</div></td><td>"+(x.candidate?"<span class='good'>条件実績に注目</span>":x.n<2?"データ不足":"基準未達")+"</td></tr>").join("")+"</table><div class='small'>候補が表示されなくても能力が低いという意味ではありません。出走頭数・着順が記録されたデータが少ない場合や、条件が異なる場合は抽出されません。採用出典はJRA公式を優先し、JRA記録がないレースのみJBISサーチ、吉馬ラボを採用します。JRA照合済み・不一致は利用者が登録した手動ステータスで、自動真正性確認ではありません。入力要確認件数は形式チェック結果です。オッズは手入力値です。実際の期待値・利益を保証しません。</div>";
+}
+function updateEntryCardInputStatus(){
+ const raw=document.getElementById("entryCardText")?.value||"";
+ const status=document.getElementById("entryCardStatus");
+ const preview=document.getElementById("entryCardPreview");
+ const button=document.getElementById("registerEntryCardButton");
+ if(status)status.textContent=raw.trim()?"貼り付けを検知しました。『貼り付け内容を確認』を押してください。":"まだ出馬表は貼り付けられていません。";
+ if(preview)preview.style.display="none";
+ if(button)button.disabled=true;
+}
+function previewEntryCard(){
+ const raw=document.getElementById("entryCardText")?.value||"";
+ const status=document.getElementById("entryCardStatus");
+ const preview=document.getElementById("entryCardPreview");
+ const button=document.getElementById("registerEntryCardButton");
+ if(!raw.trim()){if(status)status.textContent="出馬表が空です。出馬表をコピーして貼り付けてください。";if(button)button.disabled=true;return;}
+ const result=entryCardRows();
+ if(result.error){if(status)status.textContent="読み取りできませんでした："+result.error;if(preview){preview.style.display="block";preview.textContent="貼り付け文字数："+raw.length+"文字";}if(button)button.disabled=true;return;}
+ const rows=result.entries.map(h=>h.frameNumber+"枠 "+h.horseNumber+"番 "+h.name+"／"+(h.sexAge||"性齢不明")+"／"+(h.jockey||"騎手不明")+"／"+(h.odds??"オッズなし")).join("\n");
+ if(status)status.textContent=result.entries.length+"頭を読み取りました。枠番・馬番・馬名を確認して登録してください。";
+ if(preview){preview.style.display="block";preview.textContent=rows;}
+ if(button)button.disabled=false;
+}
+function clearEntryCard(){
+ const input=document.getElementById("entryCardText");
+ if(input)input.value="";
+ const status=document.getElementById("entryCardStatus");
+ const preview=document.getElementById("entryCardPreview");
+ const button=document.getElementById("registerEntryCardButton");
+ if(status)status.textContent="まだ出馬表は貼り付けられていません。";
+ if(preview){preview.textContent="";preview.style.display="none";}
+ if(button)button.disabled=true;
 }
 function entryCardRows(){
  const raw=document.getElementById("entryCardText")?.value||"";
