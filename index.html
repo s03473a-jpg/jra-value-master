@@ -188,6 +188,14 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <summary><strong>複数の過去走をまとめて入力（CSVファイル不要）</strong></summary>
 <div style="margin-top:10px">
 <div class="small">表形式のデータをコピーして、ここに貼り付けます。1行目は見出し行にしてください。列名はCSVテンプレートと同じです。Excelは不要で、タブ区切りの表をコピーできるテキストアプリ等から利用できます。</div>
+<div class="status" style="margin:10px 0">
+ <b>複数のJRA公式HTMLファイルを一括取込（新機能）</b>
+ <div class="small">JRA公式のレース結果・印刷用ページをブラウザで保存したHTMLファイルを複数選択します。ファイル内容はこの端末内で解析し、サイトへのアクセスはしません。まず1レース分で試し、プレビューを確認してください。</div>
+ <label class="small" for="jraHtmlBatchFiles">保存したJRA公式HTMLファイル（複数選択可）</label>
+ <input id="jraHtmlBatchFiles" type="file" accept=".html,.htm,text/html" multiple>
+ <button type="button" class="secondary" id="previewJraHtmlBatchButton" onclick="previewJraHtmlBatch()">HTMLファイルをまとめて解析</button>
+ <div id="jraHtmlBatchStatus" class="small">HTMLファイル未選択</div>
+</div>
 <div class="small">JRA公式の印刷用ページ本文をそのまま貼り付けても解析できます。性齢・着差・馬体重・増減・調教師・単勝人気・天候・レース番号・ハロンタイムも読み取ります。</div>
 <textarea id="pastBulkText" rows="6" placeholder="馬名	レース日	競馬場	芝ダート	距離	馬場	着順	出走頭数	走破タイム	上がり3F	出典
 サンプルホース	2026/01/01	東京	芝	1600	良	3	16	1:34.5	33.8	JRA公式"></textarea>
@@ -676,6 +684,60 @@ function renderPastBulkEditableTable(rows){
  });
  table.appendChild(tbody);wrap.appendChild(table);host.appendChild(wrap);host.style.display="block";
 }
+
+async function previewJraHtmlBatch(){
+ const input=document.getElementById("jraHtmlBatchFiles"),status=document.getElementById("jraHtmlBatchStatus"),button=document.getElementById("previewJraHtmlBatchButton");
+ const files=Array.from(input.files||[]);
+ if(!files.length){status.textContent="HTMLファイルを選択してください。";return;}
+ if(files.length>100){status.textContent="一度に選択できるのは100ファイルまでです。";return;}
+ const tooLarge=files.find(f=>f.size>10*1024*1024);
+ if(tooLarge){status.textContent=tooLarge.name+" が10MBを超えています。ファイルを分けてください。";return;}
+ button.disabled=true;status.textContent="HTMLファイルを解析しています…";
+ const allRows=[],allRaceRecords=[],rawDataRows=[];let headers=null,failed=[];
+ try{
+  for(const file of files){
+   try{
+    const html=await file.text();
+    const doc=new DOMParser().parseFromString(html,"text/html");
+    const bodyText=doc.body?.innerText||doc.body?.textContent||"";
+    if(!bodyText.trim())throw new Error("本文テキストがありません");
+    document.getElementById("pastBulkText").value=bodyText;
+    previewPastPerformanceBulk();
+    if(!pastPerformanceBulkRows.length)throw new Error("対応するレース結果の表を検出できません");
+    const fileRows=pastPerformanceBulkRows.map(x=>({...x,record:{...x.record,source:{...x.record.source,name:"JRA公式HTML（ローカル取込）",type:"official",url:null,retrievedAt:new Date().toISOString()}}}));
+    if(!headers)headers=pastPerformanceBulkHeaders.slice();
+    if(pastPerformanceBulkHeaders.join("\t")!==headers.join("\t"))throw new Error("ファイル間で表の列構成が異なります");
+    allRows.push(...fileRows);
+    allRaceRecords.push(...pastPerformanceBulkRaceRecords);
+    const converted=document.getElementById("pastBulkText").value;
+    const lines=converted.split(/\r?\n/);
+    rawDataRows.push(...lines.slice(1).filter(x=>x.trim()).map(x=>x.split("\t")));
+   }catch(e){failed.push(file.name+"："+String(e.message||e));}
+  }
+  if(!allRows.length)throw new Error("取り込める成績データがありません。JRA公式の印刷用レース結果HTMLか確認してください。"+(failed.length?"\n"+failed.slice(0,5).join("\n"):""));
+  pastPerformanceBulkHeaders=headers;
+  pastPerformanceBulkRows=allRows;
+  const raceMap=new Map();allRaceRecords.forEach(r=>raceMap.set(r.raceKey,r));pastPerformanceBulkRaceRecords=Array.from(raceMap.values());
+  const seen=new Set(pastPerformances.map(p=>JSON.stringify([p.horseName,p.raceDate,p.course,p.distance])));
+  let duplicates=0;
+  pastPerformanceBulkRows.forEach(x=>{if(x.errors.length)return;const k=JSON.stringify([x.record.horseName,x.record.raceDate,x.record.course,x.record.distance]);if(seen.has(k)){x.duplicate=true;duplicates++;}else{delete x.duplicate;seen.add(k);}});
+  const invalid=pastPerformanceBulkRows.filter(x=>x.errors.length);
+  const valid=pastPerformanceBulkRows.length-invalid.length-duplicates;
+  document.getElementById("pastBulkText").value=[headers.join("\t"),...rawDataRows.map(r=>r.join("\t"))].join("\n");
+  renderPastBulkEditableTable(rawDataRows);
+  document.getElementById("pastBulkPreview").style.display="block";
+  document.getElementById("pastBulkPreview").textContent="HTMLファイル："+files.length+"件選択\n解析成功："+(files.length-failed.length)+"件／失敗："+failed.length+"件\n馬データ読込："+pastPerformanceBulkRows.length+"件\n登録可能："+valid+"件\n重複候補："+duplicates+"件（登録対象外）\n入力エラー："+invalid.length+"件";
+  document.getElementById("pastBulkStatus").textContent="一括解析完了。登録前に表とレース共通情報を確認してください。出典の真正性はファイル内容だけでは自動確認できません。";
+  const raceBox=document.getElementById("pastBulkRacePreview");
+  raceBox.style.display="block";
+  raceBox.textContent="【レース共通情報】\n"+pastPerformanceBulkRaceRecords.map(r=>r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R｜"+(r.surface||"")+(r.distance||"")+"m｜ラップ："+(r.lapTimes||[]).join(", ")+"｜"+(r.raceLast4F!=null?"4F "+r.raceLast4F:"4F未記録")+" "+(r.raceLast3F!=null?"3F "+r.raceLast3F:"3F未記録")).join("\n")+(failed.length?"\n\n【解析できなかったファイル】\n"+failed.slice(0,10).join("\n"):"");
+  document.getElementById("importPastBulkButton").disabled=valid===0&&pastPerformanceBulkRaceRecords.every(r=>raceRecords.some(x=>x.raceKey===r.raceKey));
+  document.getElementById("overwritePastBulkButton").disabled=invalid.length===pastPerformanceBulkRows.length;
+  status.textContent="完了：馬データ "+pastPerformanceBulkRows.length+"件／レース共通情報 "+pastPerformanceBulkRaceRecords.length+"件。"+(failed.length?"未解析ファイル "+failed.length+"件あり。":"");
+ }catch(e){status.textContent="一括解析エラー："+String(e.message||e);document.getElementById("importPastBulkButton").disabled=true;document.getElementById("overwritePastBulkButton").disabled=true;}
+ finally{button.disabled=false;}
+}
+
 function applyPastBulkTableEdits(){
  const table=document.querySelector("#pastBulkEditTable table");if(!table)return;
  const lines=[pastPerformanceBulkHeaders.join("\t")];
