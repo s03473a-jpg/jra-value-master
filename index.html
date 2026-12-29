@@ -1440,6 +1440,7 @@ function entryCardRows(){
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!lines.length)return {error:"JRA公式出馬表を貼り付けてください。"};
  const cells=line=>line.split("\t").map(x=>x.trim());
+ const isJraVertical=lines.some(line=>/^枠\s*[1-8]\S*\s+\d{1,2}\s*$/.test(line));
  const normalize=x=>String(x||"").replace(/[\s　]/g,"").replace(/[（）()]/g,"");
  const aliases={
   frame:["枠","枠番"],number:["馬番","馬番号"],name:["馬名","競走馬名"],sexAge:["性齢"],
@@ -1461,7 +1462,7 @@ function entryCardRows(){
    if(!name||!Number.isInteger(num)||num<1||num>18||/取消|除外|競走中止/.test(name))continue;
    entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
   }
- }else if(lines.some(line=>line.includes("\t")||/^\s*[1-8]\s{2,}\d{1,2}\s{2,}/.test(line))){
+ }else if(!isJraVertical&&lines.some(line=>line.includes("\t")||/^\s*[1-8]\s{2,}\d{1,2}\s{2,}/.test(line))){
   // netkeiba等の一覧表：タブ区切り、またはコピー時にタブが複数スペースへ変換された形式
   const tableRows=lines.filter(line=>line.includes("\t")||/^\s*[1-8]\s{2,}\d{1,2}\s{2,}/.test(line));
   for(const line of tableRows){
@@ -1522,10 +1523,10 @@ function entryCardRows(){
  }
  if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名を含むJRA公式出馬表を貼り付けてください。"};
  const unique=new Set();for(const h of entries){if(unique.has(h.horseNumber))return {error:"馬番 "+h.horseNumber+" が重複しています。貼り付け内容を確認してください。"};unique.add(h.horseNumber);}
- const dateMatch=raw.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
- const venueMatch=raw.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/);
- const raceMatch=raw.match(/(\d{1,2})レース\s*\n?([^\n]+)/);
- const distanceMatch=raw.match(/コース：\s*([1-9,]+)メートル（(芝|ダート)/);
+ const dateMatch=isJraVertical?null:raw.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
+ const venueMatch=isJraVertical?null:raw.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/);
+ const raceMatch=isJraVertical?null:raw.match(/(\d{1,2})レース\s*\n?([^\n]+)/);
+ const distanceMatch=isJraVertical?null:raw.match(/コース：\s*([1-9,]+)メートル（(芝|ダート)/);
  return {entries,raceMeta:{date:dateMatch?dateMatch[1]+"/"+String(dateMatch[2]).padStart(2,"0")+"/"+String(dateMatch[3]).padStart(2,"0"):null,course:venueMatch?venueMatch[1]:null,race:raceMatch?raceMatch[1]+"R "+raceMatch[2].trim():null,distance:distanceMatch?Number(distanceMatch[1].replace(/,/g,"")):null,surface:distanceMatch?distanceMatch[2]:null}};
 }
 function registerEntryCard(){
