@@ -200,6 +200,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div id="pastBulkEditTable" style="display:none"></div>
 <button type="button" class="secondary" onclick="applyPastBulkTableEdits()">修正内容を反映して再確認</button>
 <button type="button" id="importPastBulkButton" onclick="importPastPerformanceBulk()" disabled>確認済みデータを端末に登録</button>
+<button type="button" id="overwritePastBulkButton" class="secondary" onclick="overwritePastPerformanceBulk()" disabled>重複データを上書き保存</button>
 </div>
 </details>
 <label class="small" for="pastHorseName">馬名</label>
@@ -802,6 +803,7 @@ function previewPastPerformanceBulk(){
  let text=document.getElementById("pastBulkText").value.trim();
  const converted=parseJraPrintPageToTsv(text),parsedRaceLaps=parsedJraPrintRaceLapTimes.slice(),parsedRaceLast4F=parsedJraPrintRaceLast4F,parsedRaceLast3F=parsedJraPrintRaceLast3F;if(converted){text=converted;document.getElementById("pastBulkText").value=text;}
  const status=document.getElementById("pastBulkStatus"),preview=document.getElementById("pastBulkPreview"),button=document.getElementById("importPastBulkButton");
+ const overwriteButton=document.getElementById("overwritePastBulkButton");if(overwriteButton)overwriteButton.disabled=true;
  pastPerformanceBulkRows=[];pastPerformanceBulkRaceRecords=[];button.disabled=true;
  const racePreview=document.getElementById("pastBulkRacePreview");if(racePreview){racePreview.style.display="none";racePreview.textContent="";}
  if(!text){status.textContent="データを貼り付けてください。";preview.style.display="none";return;}
@@ -869,6 +871,36 @@ function previewPastPerformanceBulk(){
  preview.style.display="block";status.textContent="内容を確認してください。出典の真正性は自動確認していません。";
  renderPastBulkEditableTable(rows.slice(1));
  button.disabled=valid===0&&pastPerformanceBulkRaceRecords.every(r=>raceRecords.some(x=>x.raceKey===r.raceKey));
+ if(overwriteButton)overwriteButton.disabled=invalid.length===pastPerformanceBulkRows.length||(!pastPerformanceBulkRows.length&&!pastPerformanceBulkRaceRecords.length);
+}
+function overwritePastPerformanceBulk(){
+ const incoming=pastPerformanceBulkRows.filter(x=>!x.errors.length).map(x=>x.record);
+ if(!incoming.length&&!pastPerformanceBulkRaceRecords.length){alert("上書きできるデータがありません。");return;}
+ const keyOf=p=>JSON.stringify([p.horseName,p.raceDate,p.course,p.distance]);
+ const unique=new Map();incoming.forEach(p=>{if(!unique.has(keyOf(p)))unique.set(keyOf(p),p);});
+ const old=pastPerformances.slice(),oldRaces=raceRecords.slice();
+ let updated=0,added=0;
+ const next=old.slice();
+ unique.forEach((record,key)=>{
+  const index=next.findIndex(p=>keyOf(p)===key);
+  if(index>=0){next[index]={...next[index],...record,id:next[index].id||record.id,officialCheck:{status:"未照合",note:"上書き更新のため再照合が必要",checkedAt:null}};updated++;}
+  else{next.unshift(record);added++;}
+ });
+ let raceUpdated=0,raceAdded=0;
+ const nextRaces=oldRaces.slice();
+ pastPerformanceBulkRaceRecords.forEach(record=>{
+  const index=nextRaces.findIndex(r=>r.raceKey===record.raceKey);
+  if(index>=0){nextRaces[index]={...nextRaces[index],...record,id:nextRaces[index].id||record.id};raceUpdated++;}
+  else{nextRaces.unshift(record);raceAdded++;}
+ });
+ if(!confirm("馬データ："+updated+"件を上書き、"+added+"件を追加します。\nレース共通情報："+raceUpdated+"件を上書き、"+raceAdded+"件を追加します。\nこの操作は端末内の既存データを更新します。よろしいですか？"))return;
+ pastPerformances=next;raceRecords=nextRaces;
+ if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;raceRecords=oldRaces;return;}
+ if(!persist("jraRaceRecordsV1",raceRecords)){pastPerformances=old;raceRecords=oldRaces;persist("jraPastPerformancesV1",old);return;}
+ document.getElementById("pastBulkStatus").textContent="上書き保存しました。馬データ："+updated+"件更新・"+added+"件追加、レース共通情報："+raceUpdated+"件更新・"+raceAdded+"件追加。";
+ document.getElementById("importPastBulkButton").disabled=true;
+ document.getElementById("overwritePastBulkButton").disabled=true;
+ renderPastPerformanceList();
 }
 function importPastPerformanceBulk(){
  const valid=pastPerformanceBulkRows.filter(x=>!x.errors.length&&!x.duplicate);
