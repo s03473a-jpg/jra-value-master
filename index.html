@@ -983,9 +983,15 @@ async function extractJraPdf(){
    }).filter(Boolean);
    const lines=formatRows(grouped);
    // JRA公式PDFの左右2レース配置に備え、PDF座標の中央で列を分けた結果も保存する。
-   const midpoint=page.getViewport({scale:1}).width/2;
-   const leftItems=positioned.filter(item=>item.x+item.w/2<midpoint);
-   const rightItems=positioned.filter(item=>item.x+item.w/2>=midpoint);
+   const viewport=page.getViewport({scale:1});
+   const midpoint=viewport.width/2;
+   // PDF内部座標を表示座標へ変換してから左右を判定（ページ回転にも対応）。
+   const columnOf=item=>{
+    const [centerX]=viewport.convertToViewportPoint(item.x+item.w/2,item.y);
+    return centerX<midpoint?"left":"right";
+   };
+   const leftItems=positioned.filter(item=>columnOf(item)==="left");
+   const rightItems=positioned.filter(item=>columnOf(item)==="right");
    const columnText=items=>{
     const rows=[];
     for(const item of items){
@@ -998,7 +1004,7 @@ async function extractJraPdf(){
    const splitText=leftItems.length>=8&&rightItems.length>=8
     ?"\n【左列（中央より左）】\n"+columnText(leftItems)+"\n\n【右列（中央より右）】\n"+columnText(rightItems)
     :"\n【単一列・全幅配置】\n"+lines.join("\n");
-   pages.push("===== "+n+"ページ =====\n【従来の全体抽出】\n"+lines.join("\n")+splitText);  }
+   pages.push("===== "+n+"ページ =====\n"+splitText+"\n\n【従来の全体抽出（比較用）】\n"+lines.join("\n"));  }
   extractedJraPdfText="ファイル名："+selectedJraPdf.name+"\nページ数："+pdf.numPages+"\n抽出日時："+new Date().toLocaleString("ja-JP")+"\n\n"+pages.join("\n\n");
   const preview=document.getElementById("pdfExtractPreview");
   preview.textContent=extractedJraPdfText.slice(0,18000)+(extractedJraPdfText.length>18000?"\n\n…プレビューは18,000文字まで。保存ファイルには全文が含まれます。":"");
