@@ -194,6 +194,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <button type="button" class="secondary" onclick="previewPastPerformanceBulk()">貼り付け内容を確認</button>
 <div id="pastBulkStatus" class="status">まだ確認されていません。</div>
 <div id="pastBulkPreview" class="status" style="white-space:pre-wrap;display:none"></div>
+<div id="pastBulkRacePreview" class="status" style="white-space:pre-wrap;display:none"></div>
 <div class="small">下の表は登録前に直接編集できます。横にスクロールして全項目を確認し、「修正内容を反映して再確認」を押してください。</div>
 <div id="pastBulkEditTable" style="display:none"></div>
 <button type="button" class="secondary" onclick="applyPastBulkTableEdits()">修正内容を反映して再確認</button>
@@ -342,7 +343,7 @@ for (const card of [...document.querySelectorAll('body > .card')]) {
   details.appendChild(content);
   card.replaceWith(details);
 }
-let horses=[],predictions=[],history=[],pastPerformances=[],commonMemos={},windInfo=null;
+let horses=[],predictions=[],history=[],pastPerformances=[],raceRecords=[],commonMemos={},windInfo=null;
 let editingPastPerformanceId=null;
 
 let lastCalculated=false;
@@ -432,7 +433,7 @@ function updateCourseProfile(){
  document.getElementById("courseOfficialLink").href=fact.url;
 }
 // IndexedDBを主保存先にし、旧localStorageから初回移行する。
-const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraHorseMemosV1","jraWindInfoV1"];
+const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraRaceRecordsV1","jraHorseMemosV1","jraWindInfoV1"];
 const appStorageCache=new Map();
 let appStorageDb=null,appStorageReady=false,appStorageWriteQueue=Promise.resolve();
 // 保存先のキャッシュを初期化してから、画面データを読み込む。
@@ -440,6 +441,7 @@ horses=loadArray("jraHorsesV1");
 predictions=loadArray("jraPredictionsV1");
 history=loadArray("jraHistory");
 pastPerformances=loadArray("jraPastPerformancesV1");
+raceRecords=loadArray("jraRaceRecordsV1");
 commonMemos=loadObject("jraHorseMemosV1");
 windInfo=loadObject("jraWindInfoV1");
 function openAppStorageDb(){
@@ -600,7 +602,7 @@ function previewPastPerformanceCsv(){
      carriedWeight:csvNum(get(r,"斤量")),jockey:get(r,"騎手")||null,
      raceTime:get(r,"走破タイム")||null,last3F:csvNum(get(r,"上がり3F")),
      cornerOrder:get(r,"コーナー通過順位")||null,
-     lapTimes:get(r,"ラップタイム")?get(r,"ラップタイム").split(/[;,]/).map(x=>Number(x.trim())):null,
+     lapTimes:null,
      source:{name:get(r,"出典")||"その他・手入力",type:"manual",url:get(r,"出典URL")||null,sourceRecordId:get(r,"資料ID")||null,publishedAt:normalizeRaceDate(get(r,"掲載日"))||null,retrievedAt:new Date().toISOString()},
      officialCheck:{status:"未照合",note:null,checkedAt:null},recordedAt:new Date().toISOString()
     };
@@ -646,6 +648,7 @@ document.getElementById("pastPerformanceCsvFile")?.addEventListener("change",()=
 });
 let pastPerformanceBulkRows=[];
 let pastPerformanceBulkHeaders=[];
+let pastPerformanceBulkRaceRecords=[];
 function renderPastBulkEditableTable(rows){
  const host=document.getElementById("pastBulkEditTable");host.replaceChildren();
  if(!pastPerformanceBulkHeaders.length||!rows.length){host.style.display="none";return;}
@@ -687,7 +690,7 @@ function parseJraPrintPageToTsv(raw){
  const out=[headers.join("\t")],data=tables.slice(hi+1),horseRows=data.filter(r=>/^\d+$/.test(v(r,c.p))&&v(r,c.horse)),field=horseRows.length;
  for(const r of horseRows){
   const extra=r.length>=15,body=v(r,c.b),change=extra?v(r,c.b+1):"",trainer=extra?v(r,c.b+2):v(r,c.b+1),pop=extra?v(r,c.b+3):v(r,c.b+2);
-  const row=[v(r,c.horse),d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l),v(r,c.co),laps,"JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainer,pop,weather,rn[1]||rn[2]||""];
+  const row=[v(r,c.horse),d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l),v(r,c.co),"","JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainer,pop,weather,rn[1]||rn[2]||""];
   out.push(row.join("\t"));
  }
  return out.length>1?out.join("\n"):null;
@@ -696,7 +699,8 @@ function previewPastPerformanceBulk(){
  let text=document.getElementById("pastBulkText").value.trim();
  const converted=parseJraPrintPageToTsv(text);if(converted){text=converted;document.getElementById("pastBulkText").value=text;}
  const status=document.getElementById("pastBulkStatus"),preview=document.getElementById("pastBulkPreview"),button=document.getElementById("importPastBulkButton");
- pastPerformanceBulkRows=[];button.disabled=true;
+ pastPerformanceBulkRows=[];pastPerformanceBulkRaceRecords=[];button.disabled=true;
+ const racePreview=document.getElementById("pastBulkRacePreview");if(racePreview){racePreview.style.display="none";racePreview.textContent="";}
  if(!text){status.textContent="データを貼り付けてください。";preview.style.display="none";return;}
  const lines=text.split(/\r?\n/).filter(line=>line.trim());
  const rows=lines.map(line=>line.split("\t").map(v=>v.trim()));
@@ -706,6 +710,15 @@ function previewPastPerformanceBulk(){
  const missing=required.filter(x=>!headers.includes(x));
  if(missing.length){status.textContent="必須列がありません："+missing.join("・")+"。見出し行を確認してください。";preview.style.display="none";return;}
  const get=(row,name)=>{const i=headers.indexOf(name);return i>=0?String(row[i]||"").trim():"";};
+ const lapIndex=headers.indexOf("ラップタイム");
+ const firstRow=rows[1]||[];
+ const raceDateForRace=normalizeRaceDate(get(firstRow,"レース日"));
+ const raceCourse=get(firstRow,"競馬場"),raceNumber=csvNum(get(firstRow,"レース番号"));
+ const raceKey=[raceDateForRace,raceCourse,raceNumber??"",csvNum(get(firstRow,"距離"))??"",get(firstRow,"芝ダート")].join("|");
+ const raceLaps=lapIndex>=0?String(firstRow[lapIndex]||"").split(/[;,]/).map(x=>Number(x.trim())).filter(x=>Number.isFinite(x)): [];
+ if(raceDateForRace&&raceCourse&&raceLaps.length){
+  pastPerformanceBulkRaceRecords=[{id:"race-"+raceKey.replace(/[^0-9A-Za-z一-龠ぁ-んァ-ヶ_-]/g,"_"),raceKey,raceDate:raceDateForRace,course:raceCourse,raceNumber,distance:csvNum(get(firstRow,"距離")),surface:get(firstRow,"芝ダート")||null,going:get(firstRow,"馬場")||null,weather:get(firstRow,"天候")||null,fieldSize:csvNum(get(firstRow,"出走頭数")),lapTimes:raceLaps,sourceName:get(firstRow,"出典")||"その他・手入力",recordedAt:new Date().toISOString()}];
+ }
  pastPerformanceBulkRows=rows.slice(1).map((row,i)=>{
   const raceDate=normalizeRaceDate(get(row,"レース日"));
   const sourceName=get(row,"出典")||"その他・手入力";
@@ -718,7 +731,7 @@ function previewPastPerformanceBulk(){
    carriedWeight:csvNum(get(row,"斤量")),jockey:get(row,"騎手")||null,
    raceTime:get(row,"走破タイム")||null,last3F:csvNum(get(row,"上がり3F")),
    cornerOrder:get(row,"コーナー通過順位")||null,
-   lapTimes:get(row,"ラップタイム")?get(row,"ラップタイム").split(/[;,]/).map(x=>Number(x.trim())):null,
+   lapTimes:null,
    sexAge:get(row,"性齢")||null,margin:get(row,"着差")||null,horseWeight:csvNum(get(row,"馬体重")),horseWeightChange:csvNum(get(row,"馬体重増減")),trainer:get(row,"調教師")||null,winPopularity:csvNum(get(row,"単勝人気")),weather:get(row,"天候")||null,raceNumber:csvNum(get(row,"レース番号")),
    source:{name:sourceName,type:sourceName==="JRA公式"?"official":sourceName==="JBISサーチ"?"crosscheck":sourceName==="吉馬ラボ"?"vendor_reference":"manual",url:get(row,"出典URL")||null,sourceRecordId:get(row,"資料ID")||null,publishedAt:normalizeRaceDate(get(row,"掲載日"))||null,retrievedAt:new Date().toISOString()},
    officialCheck:{status:"未照合",note:null,checkedAt:null},recordedAt:new Date().toISOString()
@@ -731,7 +744,7 @@ function previewPastPerformanceBulk(){
   if(!["芝","ダート","障害"].includes(record.surface))errors.push("芝ダート不正");
   if(!Number.isInteger(record.distance)||record.distance<1000||record.distance>5000)errors.push("距離不正");
   if(record.finishPosition!=null&&record.fieldSize!=null&&record.finishPosition>record.fieldSize)errors.push("着順と頭数不整合");
-  if(record.lapTimes?.some(x=>!Number.isFinite(x)||x<8||x>30))errors.push("ラップタイム不正");
+  // レース全体のラップタイムは馬ごとの過去走レコードには保持しない。
   return {record,errors,row:i+2};
  });
  const seen=new Set(pastPerformances.map(p=>JSON.stringify([p.horseName,p.raceDate,p.course,p.distance])));
@@ -740,6 +753,14 @@ function previewPastPerformanceBulk(){
  const invalid=pastPerformanceBulkRows.filter(x=>x.errors.length);
  const valid=pastPerformanceBulkRows.length-invalid.length-duplicates;
  preview.textContent="読込："+pastPerformanceBulkRows.length+"件\n登録可能："+valid+"件\n重複候補："+duplicates+"件（登録対象外）\n入力エラー："+invalid.length+"件"+(invalid.length?"\n"+invalid.slice(0,15).map(x=>"行"+x.row+"："+x.errors.join("・")).join("\n"):"");
+ const raceBox=document.getElementById("pastBulkRacePreview");
+ if(raceBox){
+  if(pastPerformanceBulkRaceRecords.length){
+   const rr=pastPerformanceBulkRaceRecords[0],existing=raceRecords.find(x=>x.raceKey===rr.raceKey);
+   raceBox.textContent="【レース共通情報・馬ごとの成績とは別に保存】\n"+rr.raceDate+" "+rr.course+" "+(rr.raceNumber?rr.raceNumber+"R ":"")+"｜"+(rr.surface||"")+(rr.distance?rr.distance+"m":"")+"｜馬場："+(rr.going||"未記録")+"｜天候："+(rr.weather||"未記録")+"\n全体ラップ："+rr.lapTimes.join(", ")+"\n"+(existing?"既存のレース情報あり：登録時は既存情報を上書きしません。":"新規レース情報として1件保存予定。");
+   raceBox.style.display="block";
+  }else{raceBox.textContent="レース共通ラップ情報は検出されませんでした。";raceBox.style.display="block";}
+ }
  preview.style.display="block";status.textContent="内容を確認してください。出典の真正性は自動確認していません。";
  renderPastBulkEditableTable(rows.slice(1));
  button.disabled=valid===0;
@@ -747,10 +768,14 @@ function previewPastPerformanceBulk(){
 function importPastPerformanceBulk(){
  const valid=pastPerformanceBulkRows.filter(x=>!x.errors.length&&!x.duplicate);
  if(!valid.length){alert("登録できるデータがありません。");return;}
- if(!confirm(valid.length+"件を端末内に追加します。既存データは上書きしません。よろしいですか？"))return;
- const old=pastPerformances.slice();pastPerformances=[...valid.map(x=>x.record),...pastPerformances];
- if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}
- document.getElementById("pastBulkStatus").textContent=valid.length+"件を端末内に登録しました。既存データは保持されています。";
+ const newRaceRecords=pastPerformanceBulkRaceRecords.filter(r=>!raceRecords.some(x=>x.raceKey===r.raceKey));
+ if(!confirm(valid.length+"件の馬ごとの成績と、レース共通情報 "+newRaceRecords.length+"件を端末内に追加します。既存データは上書きしません。よろしいですか？"))return;
+ const old=pastPerformances.slice(),oldRaces=raceRecords.slice();
+ pastPerformances=[...valid.map(x=>{const r={...x.record};delete r.lapTimes;return r;}),...pastPerformances];
+ raceRecords=[...newRaceRecords,...raceRecords];
+ if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;raceRecords=oldRaces;return;}
+ if(!persist("jraRaceRecordsV1",raceRecords)){pastPerformances=old;raceRecords=oldRaces;persist("jraPastPerformancesV1",old);return;}
+ document.getElementById("pastBulkStatus").textContent=valid.length+"件の馬ごとの成績と、レース共通情報 "+newRaceRecords.length+"件を端末内に追加しました。既存データは保持されています。";
  document.getElementById("importPastBulkButton").disabled=true;
  renderPastPerformanceList();
 }
