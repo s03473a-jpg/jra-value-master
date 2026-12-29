@@ -1649,7 +1649,7 @@ raceDateInput.addEventListener("input",()=>{
  if(/^[0-9]{8}$/.test(digits)&&!raceDateInput.value.includes("/")&&!raceDateInput.value.includes("-")&&!raceDateInput.value.includes(".")){
   raceDateInput.value=digits.slice(0,4)+"/"+digits.slice(4,6)+"/"+digits.slice(6,8);
  }
- updateOfficialSourceStatus();
+ 
 });
 raceDateInput.addEventListener("keydown",e=>{
  if(e.key==="Enter"){
@@ -1692,7 +1692,7 @@ document.getElementById("distance").addEventListener("change",()=>{
  const custom=document.getElementById("customDistance");
  custom.style.display=document.getElementById("distance").value==="other"?"block":"none";
  if(document.getElementById("distance").value!=="other")custom.value="";
- updateCourseProfile();renderTreasureScout();
+ renderTreasureScout();
 });
 document.getElementById("customDistance").addEventListener("input",()=>{renderTreasureScout();});
 // IndexedDBの初期化待ちで画面全体の操作をロックしない。
@@ -1711,9 +1711,9 @@ initializeStorage().then(()=>{
  storageNotice.textContent="端末内データ：読み込み完了（IndexedDB）";
  const pastStorageState=document.getElementById("pastStorageStatus");if(pastStorageState)pastStorageState.innerHTML="<b>保存状態：</b>端末内データの読み込み完了<br><span class=\"small\">保存先：このブラウザのIndexedDB。過去走 "+pastPerformances.length+"件／レース共通情報 "+raceRecords.length+"件。別のブラウザ・端末とは共有されません。</span>";
  document.body.style.pointerEvents="auto";
- updateCourseProfile();
+ 
 updateCourseChangeStatus();
-updateOfficialSourceStatus();
+
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
 }).catch(e=>{
  console.error("IndexedDB初期化失敗:",e);
@@ -1725,9 +1725,9 @@ showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList()
  }
  storageNotice.textContent="IndexedDBを利用できません。既存のlocalStorageデータで動作しています。大容量データの保存には対応できない場合があります。";
  document.body.style.pointerEvents="auto";
- updateCourseProfile();
+ 
 updateCourseChangeStatus();
-updateOfficialSourceStatus();
+
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
 });
 </script>
