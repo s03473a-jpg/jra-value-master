@@ -1067,6 +1067,13 @@ function previewPastPerformanceBulk(){
  if(!text){status.textContent="データを貼り付けてください。";preview.style.display="none";return;}
  const lines=text.split(/\r?\n/).filter(line=>line.trim());
  const rows=lines.map(line=>line.split("\t").map(v=>v.trim()));
+ // 同じ意味の列が併記されている場合は、保存処理で使う標準列を残して重複列を除く。
+ const duplicateAliases=[["負担重量","斤量"],["騎手名","騎手"],["タイム","走破タイム"],["推定上り","上がり3F"]];
+ const originalHeaders=rows[0].map(x=>String(x||"").replace(/^\\uFEFF/,"").trim());
+ const removeIndexes=new Set();
+ duplicateAliases.forEach(([alias,canonical])=>{const ai=originalHeaders.indexOf(alias),ci=originalHeaders.indexOf(canonical);if(ai>=0&&ci>=0&&ai!==ci)removeIndexes.add(ai);});
+ if(removeIndexes.size){for(let ri=0;ri<rows.length;ri++)rows[ri]=rows[ri].filter((_,ci)=>!removeIndexes.has(ci));}
+
  if(rows.length<2){status.textContent="見出し行とデータ行が必要です。表をコピーして貼り付けてください。";preview.style.display="none";return;}
  const headers=rows[0].map((h,i)=>String(h||"").replace(/^\uFEFF/,"").trim()),aliases={"枠番":["枠"],"斤量":["負担重量"],"騎手":["騎手名"],"走破タイム":["タイム"],"上がり3F":["推定上り","推定上がり"],"調教師":["調教師名"]};
  pastPerformanceBulkHeaders=headers;
