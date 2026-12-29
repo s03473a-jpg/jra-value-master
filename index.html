@@ -671,8 +671,11 @@ function applyPastBulkTableEdits(){
 function parseJraPrintPageToTsv(raw){
  const lines=String(raw||"").split(/\r?\n/);
  const clean=v=>String(v||"").replaceAll("<br>"," ").replaceAll("<br/>"," ").replaceAll("**","").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim();
- const tables=lines.filter(x=>x.trim().startsWith("|")).map(x=>x.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(clean));
- const hi=tables.findIndex(r=>r.some(c=>c.includes("着順"))&&r.some(c=>c.includes("馬名")));
+ const pipeRows=lines.filter(x=>x.trim().startsWith("|")).map(x=>x.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(clean));
+ const tabRows=lines.filter(x=>x.includes("\t")).map(x=>x.split("\t").map(clean));
+ const hasHeader=rows=>rows.findIndex(r=>r.some(c=>c.includes("着順"))&&r.some(c=>c.includes("馬名")));
+ let tables=pipeRows,hi=hasHeader(tables);
+ if(hi<0){tables=tabRows;hi=hasHeader(tables);}
  if(hi<0)return null;
  const h=tables[hi].map(x=>x.replace(/\s/g,"")),ix=(...a)=>h.findIndex(x=>a.includes(x));
  const c={p:ix("着順"),f:ix("枠"),n:ix("馬番"),horse:ix("馬名"),age:ix("性齢"),w:ix("負担重量"),j:ix("騎手名"),t:ix("タイム"),m:ix("着差"),co:ix("コーナー通過順位"),l:ix("推定上り"),b:ix("馬体重"),tr:ix("調教師名"),pop:ix("単勝人気")};
