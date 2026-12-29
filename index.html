@@ -98,8 +98,6 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </select>
 
 </div>
-</details>
-
 <details class="card">
 <summary><strong>風向・風速（自動予報＋手入力）</strong></summary>
 <div style="margin-top:12px">
@@ -124,6 +122,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 
 </div>
 </details>
+</details>
+
+
 
 
 
@@ -1862,11 +1863,21 @@ function updateWindSourceLink(){const l=document.getElementById("windSourceLink"
 function renderWindStatus(){const b=document.getElementById("windStatus");if(!windInfo||!windInfo.direction||windInfo.speed===null||windInfo.speed===undefined){b.textContent="風情報は未登録です。";return;}const manual=!!windInfo.manualOverride;b.textContent=windInfo.course+"｜"+windInfo.direction+"・"+Number(windInfo.speed).toFixed(1)+" m/s｜対象："+(windInfo.forecastAt||"時刻未設定")+"｜取得・保存："+new Date(windInfo.savedAt||windInfo.retrievedAt).toLocaleString("ja-JP")+"｜出典："+(windInfo.source||"不明")+(manual?"｜手入力優先中":"")+(windInfo.retrievedAt?"｜取得日時："+new Date(windInfo.retrievedAt).toLocaleString("ja-JP"):"");}
 function compassFromDegrees(deg){const dirs=["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];return dirs[Math.round(Number(deg)/22.5)%16];}
 function localTokyoHour(){const x=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Tokyo",hour12:false});return x.replace(" ","T").slice(0,13)+":00";}
+function syncWindTargetDateFromRaceInfo(){
+ const raceIso=normalizeRaceDate(document.getElementById("raceDate").value);
+ if(!raceIso)return false;
+ const field=document.getElementById("windForecastAt"),current=field.value;
+ const time=current&&current.includes("T")?current.slice(11,16):"12:00";
+ const next=raceIso+"T"+time;
+ if(field.value!==next)field.value=next;
+ return true;
+}
 function windTargetDate(){
+ syncWindTargetDateFromRaceInfo();
  const raw=document.getElementById("windForecastAt").value;
  if(raw){
   const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/);
-  if(!m)throw new Error("予報対象日時を正しく指定してください");
+  if(!m)throw new Error("レース情報の開催日と予報対象時刻を確認してください");
   return {iso:m[1]+"-"+m[2]+"-"+m[3]+"T"+m[4]+":"+m[5],ms:Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4]),Number(m[5]))};
  }
  const tokyo=localTokyoHour();
@@ -1940,6 +1951,7 @@ function formatRaceDate(value){
 const raceDateInput=document.getElementById("raceDate");
 raceDateInput.value=formatRaceDate(new Date().toLocaleDateString("sv-SE"));
 raceDateInput.addEventListener("input",()=>{
+ syncWindTargetDateFromRaceInfo();
  const digits=raceDateInput.value.replace(/[^0-9]/g,"");
  if(/^[0-9]{8}$/.test(digits)&&!raceDateInput.value.includes("/")&&!raceDateInput.value.includes("-")&&!raceDateInput.value.includes(".")){
   raceDateInput.value=digits.slice(0,4)+"/"+digits.slice(4,6)+"/"+digits.slice(6,8);
@@ -1993,7 +2005,7 @@ document.getElementById("windDirection").addEventListener("change",()=>{windManu
 document.getElementById("windSpeed").addEventListener("input",()=>{windManualDraft=true;});
 
 document.getElementById("windRefreshMinutes").addEventListener("change",configureWindAutoRefresh);
-document.getElementById("raceDate").addEventListener("change",()=>{if(!windInfo?.manualOverride&&!windManualDraft)fetchWindForecast(false);});
+document.getElementById("raceDate").addEventListener("change",()=>{syncWindTargetDateFromRaceInfo();if(!windInfo?.manualOverride&&!windManualDraft)fetchWindForecast(false);});
 document.getElementById("windForecastAt").addEventListener("change",()=>{if(!windInfo?.manualOverride&&!windManualDraft)fetchWindForecast(false);});
 document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();renderTreasureScout();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
@@ -2025,6 +2037,7 @@ initializeStorage().then(()=>{
  document.body.style.pointerEvents="auto";
  updateCourseProfile();
 updateWindSourceLink();
+syncWindTargetDateFromRaceInfo();
 if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||"";}
 renderWindStatus();
 configureWindAutoRefresh();
