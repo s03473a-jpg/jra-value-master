@@ -859,7 +859,7 @@ function previewPastPerformanceBulk(){
  }
  preview.style.display="block";status.textContent="内容を確認してください。出典の真正性は自動確認していません。";
  renderPastBulkEditableTable(rows.slice(1));
- button.disabled=valid===0;
+ button.disabled=valid===0&&pastPerformanceBulkRaceRecords.every(r=>raceRecords.some(x=>x.raceKey===r.raceKey));
 }
 function importPastPerformanceBulk(){
  const valid=pastPerformanceBulkRows.filter(x=>!x.errors.length&&!x.duplicate);
