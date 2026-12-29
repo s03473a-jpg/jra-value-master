@@ -26,7 +26,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 .bad{color:#ff9292}
 .small{font-size:12px;color:#aab7c4;line-height:1.7}
 .status{padding:8px;border-radius:7px;background:#101923;margin:8px 0;font-size:12px;color:#c5d0da}
-.bulk-edit-wrap{overflow-x:auto;max-width:100%;border:1px solid #435163;border-radius:8px;margin:8px 0}.bulk-edit-table{min-width:760px;font-size:12px}.bulk-edit-table th{position:sticky;top:0;background:#344456;color:#fff}.bulk-edit-table td{min-width:90px;max-width:180px;padding:10px 8px;background:#101923;white-space:pre-wrap;overflow-wrap:anywhere}.bulk-edit-table td:focus{outline:2px solid #e5bd65;background:#243447}
+.bulk-edit-wrap{overflow-x:auto;max-width:100%;border:1px solid #435163;border-radius:8px;margin:8px 0}.bulk-edit-table{min-width:760px;font-size:12px}.bulk-edit-table th{position:sticky;top:0;background:#344456;color:#fff}.bulk-edit-table td{min-width:90px;max-width:180px;padding:10px 8px;background:#101923;white-space:pre-wrap;overflow-wrap:anywhere}.bulk-edit-table td:focus{outline:2px solid #e5bd65;background:#243447}.bulk-edit-table tr.has-cell-error td{background:#321f27}.bulk-edit-table td.cell-error{color:#ff9292;border:1px solid #e45d70;background:#421f2a;font-weight:bold}.bulk-edit-table td.cell-error:before{content:"⚠ ";font-weight:bold}.bulk-edit-error-summary{color:#ff9292;font-weight:bold;margin:6px 0}.bulk-edit-error-summary .good{color:#7fe0a2}.bulk-edit-table td.cell-error:focus{outline:2px solid #ff9292;background:#532532}
 .source-link{display:block;color:#e5bd65;padding:12px;margin:7px 0;background:#101923;border:1px solid #435163;border-radius:8px;text-decoration:none;font-weight:bold}
 </style>
 </head>
@@ -663,7 +663,11 @@ function clearPastPerformanceBulkInput(){
 function renderPastBulkEditableTable(rows){
  const host=document.getElementById("pastBulkEditTable");host.replaceChildren();
  if(!pastPerformanceBulkHeaders.length||!rows.length){host.style.display="none";return;}
+ const invalidRows=pastPerformanceBulkRows.filter(x=>x.errors?.length);
  const hint=document.createElement("div");hint.className="small";hint.textContent="各行の「編集」ボタンを押すと、その馬の項目を修正できます。修正後は「編集完了」を押してください。";
+ const summary=document.createElement("div");summary.className="bulk-edit-error-summary";
+ summary.textContent=invalidRows.length?"⚠ 入力エラー "+invalidRows.length+"件：赤く表示された項目を修正してください。":"✓ 入力エラーはありません。";
+ if(!invalidRows.length)summary.classList.add("good");
  const wrap=document.createElement("div");wrap.className="bulk-edit-wrap";
  const table=document.createElement("table");table.className="bulk-edit-table";
  const thead=document.createElement("thead"),headRow=document.createElement("tr");
@@ -671,18 +675,29 @@ function renderPastBulkEditableTable(rows){
  pastPerformanceBulkHeaders.forEach(h=>{const th=document.createElement("th");th.textContent=h;headRow.appendChild(th);});
  thead.appendChild(headRow);table.appendChild(thead);
  const tbody=document.createElement("tbody");
+ const errorColumns={"馬名":["馬名"],"日付不正":["レース日"],"競馬場不正":["競馬場"],"芝ダート不正":["芝ダート"],"距離不正":["距離"],"着順と頭数不整合":["着順","出走頭数"]};
  rows.forEach((row,index)=>{
   const tr=document.createElement("tr");tr.dataset.rowIndex=String(index);
+  const validation=pastPerformanceBulkRows[index],errors=validation?.errors||[];
+  if(errors.length)tr.classList.add("has-cell-error");
   const action=document.createElement("td");action.dataset.actionCell="true";
   const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="編集";
-  edit.onclick=()=>{const active=tr.dataset.editing==="true";tr.dataset.editing=active?"false":"true";Array.from(tr.children).forEach((cell,i)=>{if(i>0)cell.contentEditable=active?"false":"true";});edit.textContent=active?"編集":"編集完了";if(!active)tr.children[1].focus();};
+  edit.onclick=()=>{
+   const active=tr.dataset.editing==="true";
+   if(active){Array.from(tr.children).forEach((cell,i)=>{if(i>0)cell.contentEditable="false";});applyPastBulkTableEdits();return;}
+   tr.dataset.editing="true";Array.from(tr.children).forEach((cell,i)=>{if(i>0)cell.contentEditable="true";});edit.textContent="編集完了";if(tr.children[1])tr.children[1].focus();
+  };
   action.appendChild(edit);tr.appendChild(action);
-  pastPerformanceBulkHeaders.forEach((h,col)=>{const td=document.createElement("td");td.contentEditable="false";td.spellcheck=false;td.textContent=row[col]||"";td.setAttribute("aria-label","行"+(index+2)+" "+h);tr.appendChild(td);});
+  pastPerformanceBulkHeaders.forEach((h,col)=>{
+   const td=document.createElement("td");td.contentEditable="false";td.spellcheck=false;td.textContent=row[col]||"";td.setAttribute("aria-label","行"+(index+2)+" "+h);
+   const matching=errors.filter(error=>(errorColumns[error]||[]).includes(h));
+   if(matching.length){td.classList.add("cell-error");td.title=matching.join("・");td.setAttribute("aria-label","エラー："+matching.join("・")+"。"+td.getAttribute("aria-label"));}
+   tr.appendChild(td);
+  });
   tbody.appendChild(tr);
  });
- table.appendChild(tbody);wrap.appendChild(table);host.append(hint,wrap);host.style.display="block";
+ table.appendChild(tbody);wrap.appendChild(table);host.append(hint,summary,wrap);host.style.display="block";
 }
-
 function parseJraStandardResultHtml(doc){
  const body=doc.body?.innerText||doc.body?.textContent||"";
  if(!/レース結果/.test(body)||!/ハロンタイム/.test(body))return null;
