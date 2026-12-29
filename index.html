@@ -114,6 +114,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="small">自動取得データはOpen-Meteo提供。出典表示：Weather data by Open-Meteo.com（CC BY 4.0）。手入力を保存すると自動更新は停止し、入力値を自動取得で上書きしません。「自動取得に切り替える」を押した場合のみ、手入力優先を解除します。取得失敗時は保存済みデータを保持します。</div>
 </div>
 
+<details class="card">
+<summary><strong>外部資料・PDF取込ツール（必要なときだけ開く）</strong></summary>
+<div style="margin-top:12px">
 <div class="card">
 <h2>JRA公式データ参照・取込準備</h2>
 <div id="officialSourceStatus" class="status">選択した開催条件に合わせて、JRA公式の資料を開けます。</div>
@@ -149,6 +152,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div id="pdfAnalysisPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
 </div>
 
+</div>
+</details>
+
 <div class="card">
 <h2>JRA公式コース情報</h2>
 <div id="courseProfile" class="status">競馬場と芝・ダートを選択すると、コース形状の基礎情報を表示します。</div>
@@ -156,6 +162,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <a id="courseOfficialLink" href="https://www.jra.go.jp/facilities/race/" target="_blank" rel="noopener" style="color:#e5bd65">JRA公式 競馬場・コース情報</a>
 </div>
 
+<details class="card">
+<summary><strong>過去走CSVの一括取込（必要なときだけ開く）</strong></summary>
+<div style="margin-top:12px">
 <div class="card">
 <h2>過去走CSVの一括取込</h2>
 <div class="small">利用条件を確認したデータ、または自分で整理したCSVを端末内へまとめて取り込めます。サイトへの自動アクセスは行いません。まずテンプレートを保存し、列名と形式を合わせてください。</div>
@@ -167,6 +176,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div id="pastPerformanceCsvPreview" class="status" style="white-space:pre-wrap;max-height:260px;overflow:auto;display:none"></div>
 <button id="importPastPerformanceCsvButton" type="button" onclick="importPastPerformanceCsv()" disabled>確認済みデータを端末に登録</button>
 </div>
+
+</div>
+</details>
 
 <div class="card">
 <h2>過去走データ登録</h2>
