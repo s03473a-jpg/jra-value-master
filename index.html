@@ -303,8 +303,9 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <input id="sire" placeholder="父の馬名（分かる場合）">
 <label class="small" for="damsire">母父</label>
 <input id="damsire" placeholder="母父の馬名（分かる場合）">
-<label class="small" for="blinkers">今回のブリンカー</label>
-<select id="blinkers"><option value="unknown">未確認</option><option value="first">初ブリンカー</option><option value="continued">ブリンカー継続</option><option value="removed">ブリンカー外す</option><option value="none">着用なし</option></select>
+<label class="small" for="blinkers">今回のブリンカー（馬具）</label>
+<select id="blinkers"><option value="unknown">未確認（資料で確認できていない）</option><option value="first">初ブリンカー（今回から着用）</option><option value="continued">着用継続（前走も着用）</option><option value="removed">今回外す（前走は着用）</option><option value="none">着用なし（前走も今回もなし）</option></select>
+<div class="small">JRA結果の馬名欄に「B」や「ブリンカー着用」とある場合、そのレースで着用しています。馬名には混ぜず、馬具情報として記録します。「未確認」は着用なしとは別です。</div>
 <button onclick="addHorse()">馬を追加</button>
 <button id="horseEditCancelButton" class="secondary" onclick="cancelHorseEdit()" style="display:none">編集をキャンセル</button>
 <div class="small">枠番・馬番・脚質は記録用です。現段階では勝率・期待値の計算には反映しません。現在の馬評価は手入力で、自動能力評価は今後の開発項目です。</div>
@@ -902,7 +903,7 @@ function parseJraStandardResultTextToTsv(raw){
  parsedJraPrintRaceLast4F=last?Number(last[1]):null;parsedJraPrintRaceLast3F=last?Number(last[2]):null;
  const starts=[],startRe=/^(\d{1,2}|中止)\s+枠(\d+)\S*\s+(\d{1,2})(?:\s+(.+))?$/;
  lines.forEach((line,i)=>{const m=line.match(startRe);if(m)starts.push({i,m});});
- const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム","レース全体上り4F","レース全体上り3F"];
+ const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム","レース全体上り4F","レース全体上り3F","ブリンカー"];
  const out=[headers.join("\t")],raceDate=date?date[1]+"/"+date[2].padStart(2,"0")+"/"+date[3].padStart(2,"0"):"";
  for(let k=0;k<starts.length;k++){
   const {i,m}=starts[k],block=lines.slice(i,starts[k+1]?.i??lines.length),joined=block.join(" ");
@@ -920,7 +921,7 @@ function parseJraStandardResultTextToTsv(raw){
    if(decimals.length){const dm=decimals[decimals.length-1];last3=dm[1];const beforeLast=beforeBody.slice(0,dm.index).trim();const nums=beforeLast.match(/(?:^|\s)(\d{1,2}(?:\s+\d{1,2}){1,3})$/);if(nums){corner=nums[1].trim().replace(/\s+/g,"-");margin=beforeLast.slice(0,nums.index).trim();}else margin=beforeLast;}else margin=beforeBody;
    const afterBody=joined.slice(bodyMatch.index+bodyMatch[0].length).split(/ハロンタイム|上り\s*4F|コーナー通過順位|払戻金/)[0].trim();const pm=afterBody.match(/^(.*?)\s+(\d{1,2})$/);if(pm){trainer=clean(pm[1]);pop=pm[2];}
   }else{const after=joined.slice(joined.indexOf(time)+time.length).trim();margin=after.replace(/\b\d{1,2}(?:\s+\d{1,2}){1,3}\s*$/,"").trim();}
-  const row=[m[1],m[2],m[3],name,sexAge,carried,jockey,time,margin,corner,last3,body,change,trainer,pop,raceDate,course?course[1]:"",surface,distance,going,String(starts.length),carried,jockey,time,last3,"JRA公式結果テキスト（貼り付け取込）",weather,race?race[1]:"",age,klass,sex,designation,weightCondition,direction,parsedJraPrintRaceLapTimes.join(","),parsedJraPrintRaceLast4F??"",parsedJraPrintRaceLast3F??""];
+  const row=[m[1],m[2],m[3],name,sexAge,carried,jockey,time,margin,corner,last3,body,change,trainer,pop,raceDate,course?course[1]:"",surface,distance,going,String(starts.length),carried,jockey,time,last3,"JRA公式結果テキスト（貼り付け取込）",weather,race?race[1]:"",age,klass,sex,designation,weightCondition,direction,parsedJraPrintRaceLapTimes.join(","),parsedJraPrintRaceLast4F??"",parsedJraPrintRaceLast3F??"",/ブリンカー着用|\bB\b/i.test(joined)?"着用":""];
   out.push(row.join("\t"));
  }
  return out.length>1?out.join("\n"):null;
@@ -1119,7 +1120,7 @@ function previewPastPerformanceBulk(){
    raceTime:get(row,"走破タイム")||null,last3F:csvNum(get(row,"上がり3F")),
    cornerOrder:get(row,"コーナー通過順位")||null,
    lapTimes:null,
-   sexAge:get(row,"性齢")||null,margin:get(row,"着差")||null,horseWeight:csvNum(get(row,"馬体重")),horseWeightChange:csvNum(get(row,"馬体重増減")),trainer:get(row,"調教師")||null,winPopularity:csvNum(get(row,"単勝人気")),weather:get(row,"天候")||null,raceNumber:csvNum(get(row,"レース番号")),
+   sexAge:get(row,"性齢")||null,blinkers:get(row,"ブリンカー")||null,margin:get(row,"着差")||null,horseWeight:csvNum(get(row,"馬体重")),horseWeightChange:csvNum(get(row,"馬体重増減")),trainer:get(row,"調教師")||null,winPopularity:csvNum(get(row,"単勝人気")),weather:get(row,"天候")||null,raceNumber:csvNum(get(row,"レース番号")),
    source:{name:sourceName,type:sourceName==="JRA公式"?"official":sourceName==="JBISサーチ"?"crosscheck":sourceName==="吉馬ラボ"?"vendor_reference":"manual",url:get(row,"出典URL")||null,sourceRecordId:get(row,"資料ID")||null,publishedAt:normalizeRaceDate(get(row,"掲載日"))||null,retrievedAt:new Date().toISOString()},
    officialCheck:{status:"未照合",note:null,checkedAt:null},recordedAt:new Date().toISOString()
   };
