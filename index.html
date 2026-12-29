@@ -682,7 +682,7 @@ function parseJraPrintPageToTsv(raw){
  const isHead=r=>r.some(x=>canon(x)==="着順")&&r.some(x=>canon(x)==="馬名");
  // 貼り付け形式が混在する場合に備え、見出しが見つかった形式のうち
  // 実際に馬データ行を最も多く含む表を採用する。
- const candidates=[pipe,tab].map(rows=>{const head=rows.findIndex(isHead);if(head<0)return {rows,head:-1,count:0};const hh=rows[head].map(canon),pi=hh.indexOf("着順"),ni=hh.indexOf("馬名");const count=rows.slice(head+1).filter(r=>/^\d+$/.test(clean(r[pi]))&&clean(r[ni])).length;return {rows,head,count};}).filter(x=>x.head>=0).sort((a,b)=>b.count-a.count);
+ const candidates=[pipe,tab].map(rows=>{const head=rows.findIndex(isHead);if(head<0)return {rows,head:-1,count:0,score:-1};const hh=rows[head].map(canon),pi=hh.indexOf("着順"),ni=hh.indexOf("馬名");const data=rows.slice(head+1).filter(r=>/^\d+$/.test(clean(r[pi]))&&clean(r[ni]));const count=data.length;const fields=["コーナー通過順位","推定上り","馬体重","調教師名","単勝人気"];const positions=fields.map(name=>hh.indexOf(name)).filter(i=>i>=0);const populated=data.reduce((sum,r)=>sum+positions.reduce((n,i)=>n+(clean(r[i])?1:0),0),0);const score=count*1000+populated;return {rows,head,count,score};}).filter(x=>x.head>=0).sort((a,b)=>b.score-a.score);
  if(!candidates.length)return null;
  let t=candidates[0].rows,hi=candidates[0].head;
  const h=t[hi].map(canon),ix=(names,fb)=>{for(const n of names){const k=h.indexOf(n);if(k>=0)return k;}return fb;};
