@@ -663,17 +663,24 @@ function clearPastPerformanceBulkInput(){
 function renderPastBulkEditableTable(rows){
  const host=document.getElementById("pastBulkEditTable");host.replaceChildren();
  if(!pastPerformanceBulkHeaders.length||!rows.length){host.style.display="none";return;}
+ const hint=document.createElement("div");hint.className="small";hint.textContent="各行の「編集」ボタンを押すと、その馬の項目を修正できます。修正後は「編集完了」を押してください。";
  const wrap=document.createElement("div");wrap.className="bulk-edit-wrap";
  const table=document.createElement("table");table.className="bulk-edit-table";
  const thead=document.createElement("thead"),headRow=document.createElement("tr");
+ const actionHead=document.createElement("th");actionHead.textContent="操作";headRow.appendChild(actionHead);
  pastPerformanceBulkHeaders.forEach(h=>{const th=document.createElement("th");th.textContent=h;headRow.appendChild(th);});
  thead.appendChild(headRow);table.appendChild(thead);
  const tbody=document.createElement("tbody");
- rows.forEach((row,index)=>{const tr=document.createElement("tr");tr.dataset.rowIndex=String(index);
-  pastPerformanceBulkHeaders.forEach((h,col)=>{const td=document.createElement("td");td.contentEditable="true";td.spellcheck=false;td.textContent=row[col]||"";td.setAttribute("aria-label","行"+(index+2)+" "+h);tr.appendChild(td);});
+ rows.forEach((row,index)=>{
+  const tr=document.createElement("tr");tr.dataset.rowIndex=String(index);
+  const action=document.createElement("td");action.dataset.actionCell="true";
+  const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="編集";
+  edit.onclick=()=>{const active=tr.dataset.editing==="true";tr.dataset.editing=active?"false":"true";Array.from(tr.children).forEach((cell,i)=>{if(i>0)cell.contentEditable=active?"false":"true";});edit.textContent=active?"編集":"編集完了";if(!active)tr.children[1].focus();};
+  action.appendChild(edit);tr.appendChild(action);
+  pastPerformanceBulkHeaders.forEach((h,col)=>{const td=document.createElement("td");td.contentEditable="false";td.spellcheck=false;td.textContent=row[col]||"";td.setAttribute("aria-label","行"+(index+2)+" "+h);tr.appendChild(td);});
   tbody.appendChild(tr);
  });
- table.appendChild(tbody);wrap.appendChild(table);host.appendChild(wrap);host.style.display="block";
+ table.appendChild(tbody);wrap.appendChild(table);host.append(hint,wrap);host.style.display="block";
 }
 
 function parseJraStandardResultHtml(doc){
@@ -807,7 +814,7 @@ async function previewJraHtmlBatch(){
 function applyPastBulkTableEdits(){
  const table=document.querySelector("#pastBulkEditTable table");if(!table)return;
  const lines=[pastPerformanceBulkHeaders.join("\t")];
- table.querySelectorAll("tbody tr").forEach(tr=>{const cells=Array.from(tr.children).map(td=>td.textContent.split("\t").join(" ").split("\n").join(" ").trim());lines.push(cells.join("\t"));});
+ table.querySelectorAll("tbody tr").forEach(tr=>{const cells=Array.from(tr.children).filter(td=>!td.dataset.actionCell).map(td=>td.textContent.split("\t").join(" ").split("\n").join(" ").trim());lines.push(cells.join("\t"));});
  document.getElementById("pastBulkText").value=lines.join("\n");previewPastPerformanceBulk();
 }
 
@@ -1265,7 +1272,7 @@ function renderPastPerformanceList(){
  renderPastPerformanceComparison();
  renderTreasureScout();
  if(!pastPerformances.length){list.textContent="まだ過去走データはありません。";return;}
- list.innerHTML=pastPerformances.slice(0,10).map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"<div class='small'>入力確認："+escapeHTML(p.verificationStatus||"未チェック")+"｜JRA照合："+escapeHTML(p.officialCheck?.status||"未照合")+(p.officialCheck?.checkedAt?"（"+escapeHTML(new Date(p.officialCheck.checkedAt).toLocaleString("ja-JP"))+"）":"")+(p.officialCheck?.note?"｜"+escapeHTML(p.officialCheck.note):"")+(p.qualityNotes?.length?"｜"+escapeHTML(p.qualityNotes.join("・")):"")+"</div><div style='display:flex;gap:8px;margin-top:8px'><button class='secondary' onclick='editPastPerformance("+JSON.stringify(p.id)+")'>編集</button><button class='secondary' onclick='deletePastPerformance("+JSON.stringify(p.id)+")'>削除</button></div></div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
+ list.innerHTML=pastPerformances.map(p=>"<div class='status'><b>"+escapeHTML(p.horseName)+"</b>｜"+escapeHTML(p.raceDate)+"｜"+escapeHTML(p.course)+" "+escapeHTML(p.surface)+" "+escapeHTML(p.distance)+"m｜着順 "+escapeHTML(p.finishPosition??"未記録")+"｜出典 "+escapeHTML(p.source?.name||"不明")+"<div class='small'>入力確認："+escapeHTML(p.verificationStatus||"未チェック")+"｜JRA照合："+escapeHTML(p.officialCheck?.status||"未照合")+(p.officialCheck?.checkedAt?"（"+escapeHTML(new Date(p.officialCheck.checkedAt).toLocaleString("ja-JP"))+"）":"")+(p.officialCheck?.note?"｜"+escapeHTML(p.officialCheck.note):"")+(p.qualityNotes?.length?"｜"+escapeHTML(p.qualityNotes.join("・")):"")+"</div><div style='display:flex;gap:8px;margin-top:8px'><button class='secondary' onclick='editPastPerformance("+JSON.stringify(p.id)+")'>編集</button><button class='secondary' onclick='deletePastPerformance("+JSON.stringify(p.id)+")'>削除</button></div></div>").join("")+(pastPerformances.length>10?"<div class='small'>ほか "+(pastPerformances.length-10)+" 件</div>":"");
 }
 function renderPastPerformanceComparison(){
  const box=document.getElementById("pastPerformanceComparison");if(!box)return;
