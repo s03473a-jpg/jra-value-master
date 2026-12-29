@@ -785,9 +785,9 @@ function parseSingleJraPrintPageToTsv(raw){
    const prefix=joined.match(/^(?:(?:\d{1,2})|中止)\s+枠\d+\S*\s+\d{1,2}\s*/);
    const name=joined.slice(prefix?prefix[0].length:0,joined.indexOf(ageMatch[0])).replace(/ブリンカー着用/g,"").trim();
    const afterAge=joined.slice(joined.indexOf(ageMatch[0])+ageMatch[0].length);
-   const main=afterAge.match(/^\s*([\d.]+)\s+(.+?)\s+(\d{1,2}:\d{2}\.\d)(?:\s+(.*))?$/);
+   const main=afterAge.match(/^\s*([\d.]+)\s+(.+?)\s+(?:(\d{1,2}:\d{2}\.\d)|(中止))(?:\s+(.*))?$/);
    if(!main)continue;
-   const carried=main[1],jockeyAndTime=main[2],time=main[3],tail=main[4]||"";
+   const carried=main[1],jockeyAndTime=main[2],time=main[3]||"中止",tail=main[5]||"";
    const jockey=jockeyAndTime.trim();
    const infoLine=block.find(x=>/^\d{1,2}\.\d\s+\d{3,4}\([+\-＋－−]?\d+\)/.test(x))||"";
    const info=infoLine.match(/^(\d{1,2}\.\d)\s+(\d{3,4})\(([+\-＋－−]?\d+)\)\s+(.+?)\s+(\d{1,2})$/);
@@ -863,20 +863,20 @@ function parseSingleJraPrintPageToTsv(raw){
 }
 function parseJraPrintPageToTsv(raw){
  const source=String(raw||"");
- const starts=[];const re=/(?=20\\d{2}年\\s*\\d{1,2}月\\s*\\d{1,2}日[^\\n]*回(?:札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)\\d+日)/g;
+ const starts=[];const re=/(?=20\d{2}年\s*\d{1,2}月\s*\d{1,2}日[^\n]*回(?:札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)\d+日)/g;
  let m;while((m=re.exec(source))!==null)starts.push(m.index);
  if(starts.length<=1)return parseSingleJraPrintPageToTsv(source);
  const outputs=[];let commonHeader=null;
  const sections=starts.map((at,i)=>source.slice(at,starts[i+1]??source.length));
  for(const section of sections){
   const parsed=parseSingleJraPrintPageToTsv(section);if(!parsed)continue;
-  const rows=parsed.split(/\\r?\\n/).map(line=>line.split("\\t"));if(rows.length<2)continue;
+  const rows=parsed.split(/\r?\n/).map(line=>line.split("\t"));if(rows.length<2)continue;
   if(!commonHeader)commonHeader=[...rows[0],"レース全体上り4F","レース全体上り3F"];
   const lap=parsedJraPrintRaceLapTimes.join(","),f4=parsedJraPrintRaceLast4F??"",f3=parsedJraPrintRaceLast3F??"";
   rows.slice(1).forEach(row=>{while(row.length<rows[0].length)row.push("");row[rows[0].indexOf("ラップタイム")]=lap;outputs.push([...row,f4,f3]);});
  }
  parsedJraPrintRaceLapTimes=[];parsedJraPrintRaceLast4F=null;parsedJraPrintRaceLast3F=null;
- return outputs.length?[commonHeader.join("\\t"),...outputs.map(r=>r.join("\\t"))].join("\\n"):null;
+ return outputs.length?[commonHeader.join("\t"),...outputs.map(r=>r.join("\t"))].join("\n"):null;
 }
 function previewPastPerformanceBulk(){
  let text=document.getElementById("pastBulkText").value.trim();
