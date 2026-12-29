@@ -1220,7 +1220,7 @@ function cancelPastPerformanceEdit(){
 }
 function editPastPerformance(id){
  const p=pastPerformances.find(x=>x.id===id);if(!p)return;
- const fields=[["horseName","馬名"],["raceDate","レース日"],["course","競馬場"],["surface","芝ダート"],["distance","距離(m)"],["finishPosition","着順"],["fieldSize","出走頭数"],["frameNumber","枠番"],["horseNumber","馬番"],["going","馬場状態"],["carriedWeight","斤量"],["jockey","騎手"],["raceTime","走破タイム"],["last3F","上がり3F"],["cornerOrder","コーナー通過順位"],["trainer","調教師"],["popularity","単勝人気"],["blinkers","ブリンカー"]];
+ const fields=[["horseName","馬名"],["raceDate","レース日"],["course","競馬場"],["surface","芝ダート"],["distance","距離(m)"],["finishPosition","着順"],["fieldSize","出走頭数"],["frameNumber","枠番"],["horseNumber","馬番"],["going","馬場状態"],["carriedWeight","斤量"],["jockey","騎手"],["raceTime","走破タイム"],["last3F","上がり3F"],["cornerOrder","コーナー通過順位"],["trainer","調教師"],["winPopularity","単勝人気"],["blinkers","ブリンカー"]];
  const panel=document.getElementById("pastPerformanceEditPanel");
  panel.dataset.recordId=id;
  panel.innerHTML="<b>過去走データを編集</b><div class='small'>値を修正して「変更を保存」を押してください。手動修正した記録はJRA公式との照合状態を未照合に戻します。</div>"+fields.map(([key,label])=>"<label class='small' for='pastEdit_"+key+"'>"+label+"</label><input id='pastEdit_"+key+"' data-field='"+key+"' value='"+escapeHTML(p[key]??"")+"' placeholder='"+label+"'>").join("")+"<button type='button' onclick='savePastPerformanceEdit()'>変更を保存</button><button type='button' class='secondary' onclick='cancelPastPerformanceEditPanel()'>キャンセル</button>";
@@ -1233,7 +1233,7 @@ function savePastPerformanceEdit(){
  const next={...oldRecord};
  panel.querySelectorAll("[data-field]").forEach(el=>{
   const key=el.dataset.field,raw=el.value.trim();
-  if(["distance","finishPosition","fieldSize","frameNumber","horseNumber","carriedWeight","last3F","popularity"].includes(key))next[key]=raw===""?null:Number(raw);
+  if(["distance","finishPosition","fieldSize","frameNumber","horseNumber","carriedWeight","last3F","winPopularity"].includes(key))next[key]=raw===""?null:Number(raw);
   else next[key]=raw||null;
  });
  if(!next.horseName||!next.raceDate||!next.course||!next.surface||!next.distance){alert("馬名・レース日・競馬場・芝ダート・距離は入力してください。");return;}
