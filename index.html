@@ -746,8 +746,8 @@ function parseJraStandardResultHtml(doc){
  const raceNo=race[1]||"";
  const courseLine=(body.match(/コース[：:]?\s*([\d,]+)\s*メートル\s*[（(]\s*(芝|ダート|障害)(?:・(右|左|直線))?/)||body.match(/コース\s*([\d,]+)m\s*(芝|ダート|障害)[・\s]*(右|左|直線)?/)||[]);
  const distance=courseLine[1]?courseLine[1].replace(/,/g,""):"",surface=courseLine[2]||"",direction=courseLine[3]||"";
- const weather=(body.match(/天候[:：]\s*([^\s　]+)/)||[])[1]||"";
- const going=(body.match(/(?:芝|ダート)[:：]\s*(良|稍重|重|不良)/)||[])[1]||"";
+ const weather=(body.match(/天候\s*[:：]?\s*([^\s　]+)/)||[])[1]||"";
+ const going=(body.match(/(?:芝|ダート)\s*[:：]?\s*(良|稍重|重|不良)/)||[])[1]||"";
  const cond=body.slice(0,body.indexOf("コース")>=0?body.indexOf("コース"):500);
  const age=(cond.match(/(\d歳(?:以上|以下)?)/)||[])[1]||"";
  const klass=(cond.match(/(新馬|未勝利|オープン|\d勝クラス)/)||[])[1]||"";
