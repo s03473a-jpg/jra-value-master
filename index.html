@@ -863,8 +863,8 @@ function previewPastPerformanceBulk(){
 }
 function importPastPerformanceBulk(){
  const valid=pastPerformanceBulkRows.filter(x=>!x.errors.length&&!x.duplicate);
- if(!valid.length){alert("登録できるデータがありません。");return;}
  const newRaceRecords=pastPerformanceBulkRaceRecords.filter(r=>!raceRecords.some(x=>x.raceKey===r.raceKey));
+ if(!valid.length&&!newRaceRecords.length){alert("新しく登録できるデータがありません。馬データとレース共通情報の両方が既に登録済みか、入力内容を確認してください。");return;}
  if(!confirm(valid.length+"件の馬ごとの成績と、レース共通情報 "+newRaceRecords.length+"件を端末内に追加します。既存データは上書きしません。よろしいですか？"))return;
  const old=pastPerformances.slice(),oldRaces=raceRecords.slice();
  pastPerformances=[...valid.map(x=>{const r={...x.record};delete r.lapTimes;return r;}),...pastPerformances];
@@ -962,7 +962,7 @@ function renderPastPerformanceList(){
  const status=document.getElementById("pastPerformanceStatus"),list=document.getElementById("pastPerformanceList");
  if(!status||!list)return;
  status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
- const raceList=document.getElementById("raceRecordsList");if(raceList)raceList.textContent="レース共通情報："+raceRecords.length+"件（全体ラップはレース単位で保存）"+(raceRecords.length?"\\n"+raceRecords.slice(0,10).map(r=>r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R "+(r.distance||"")+"m｜"+(r.lapTimes||[]).join(", ")).join("\\n"):"");
+ const raceList=document.getElementById("raceRecordsList");if(raceList)raceList.textContent="レース共通情報："+raceRecords.length+"件（全体ラップはレース単位で保存）"+(raceRecords.length?"\\n"+raceRecords.slice(0,10).map(r=>r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R "+(r.distance||"")+"m｜全体ラップ："+(r.lapTimes||[]).join(", ")+"｜上り4F："+(r.raceLast4F??"未記録")+"秒｜上り3F："+(r.raceLast3F??"未記録")+"秒").join("\\n"):"");
  renderHorsePastSummary();
  renderPastPerformanceComparison();
  renderTreasureScout();
@@ -1649,6 +1649,7 @@ initializeStorage().then(()=>{
  predictions=loadArray("jraPredictionsV1");
  history=loadArray("jraHistory");
  pastPerformances=loadArray("jraPastPerformancesV1");
+ raceRecords=loadArray("jraRaceRecordsV1");
  commonMemos=loadObject("jraHorseMemosV1");
  windInfo=loadObject("jraWindInfoV1");
  if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
