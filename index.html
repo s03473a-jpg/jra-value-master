@@ -37,7 +37,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </header>
 
 <details class="card">
-<summary><strong>レース情報</strong></summary>
+<summary><strong>レース情報・出馬表を一括登録</strong></summary>
 <div style="margin-top:12px">
 
 
@@ -106,6 +106,19 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 
 </div>
 
+<div class="status" style="margin-top:14px"><b>JRA公式ページをまとめて貼り付け（レース情報＋出馬表）</b></div>
+<div style="margin-top:12px">
+<div class="small">JRA公式ページのレース情報から出馬表までをまとめてコピーし、1回貼り付けてください。レース条件を自動入力し、出走馬を過去走データと照合します。馬名などの手入力は不要です。</div>
+<label class="small" for="entryCardText"><b>ここに貼り付け</b>（レース情報から出馬表までまとめてコピーして貼り付け）</label>
+<textarea id="entryCardText" rows="8" oninput="updateEntryCardInputStatus()" placeholder="レース情報＋出馬表をまとめて貼り付けてください"></textarea>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+<button type="button" onclick="previewEntryCard()">一括登録内容を確認</button>
+<button type="button" class="secondary" onclick="clearEntryCard()">入力をクリア</button>
+</div>
+<div id="entryCardStatus" class="status">まだレース情報・出馬表は貼り付けられていません。</div>
+<div id="entryCardPreview" class="status" style="display:none;white-space:pre-wrap"></div>
+<button id="registerEntryCardButton" type="button" onclick="registerEntryCard()" disabled>レース情報と出走馬を一括登録</button>
+<div class="small">登録済み過去走から参考評価を自動計算します。過去走がない馬は「過去走データなし」と表示します。オッズが出馬表に含まれない場合、期待値は算出しません。過去走がない馬の評価は中立値として扱い、能力を推測して補いません。</div>
 </details>
 
 
@@ -150,22 +163,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 </details>
 
-<details class="card">
-<summary><strong>今回の出走馬を登録（JRA公式出馬表を貼り付け）</strong></summary>
-<div style="margin-top:12px">
-<div class="small">JRA公式の出馬表をコピーして、下の枠に貼り付けてください。馬名・馬番・枠番・斤量・騎手・単勝オッズを読み取り、登録済みの過去走データと自動照合します。馬名などの手入力は不要です。</div>
-<label class="small" for="entryCardText"><b>ここに貼り付け</b>（JRA公式出馬表をコピーして下の枠をタップ）</label>
-<textarea id="entryCardText" rows="8" oninput="updateEntryCardInputStatus()" placeholder="出馬表をコピーして、ここに貼り付けてください"></textarea>
-<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
-<button type="button" onclick="previewEntryCard()">貼り付け内容を確認</button>
-<button type="button" class="secondary" onclick="clearEntryCard()">入力をクリア</button>
-</div>
-<div id="entryCardStatus" class="status">まだ出馬表は貼り付けられていません。</div>
-<div id="entryCardPreview" class="status" style="display:none;white-space:pre-wrap"></div>
-<button id="registerEntryCardButton" type="button" onclick="registerEntryCard()" disabled>この出馬表で出走馬を登録</button>
-<div class="small">登録済み過去走から参考評価を自動計算します。過去走がない馬は「過去走データなし」と表示します。オッズが出馬表に含まれない場合、期待値は算出しません。過去走がない馬の評価は中立値として扱い、能力を推測して補いません。</div>
-</div>
-</details>
+
 
 <details class="card">
 <summary><strong>出走馬一覧・期待値予測</strong></summary>
@@ -1432,13 +1430,13 @@ function previewEntryCard(){
  const status=document.getElementById("entryCardStatus");
  const preview=document.getElementById("entryCardPreview");
  const button=document.getElementById("registerEntryCardButton");
- if(!raw.trim()){if(status)status.textContent="出馬表が空です。出馬表をコピーして貼り付けてください。";if(button)button.disabled=true;return;}
+ if(!raw.trim()){if(status)status.textContent="貼り付け欄が空です。JRA公式ページをまとめてコピーして貼り付けてください。";if(button)button.disabled=true;return;}
  const result=entryCardRows();
  if(!result.error)applyEntryCardRaceMeta(result.raceMeta);
  if(result.error){if(status)status.textContent="読み取りできませんでした："+result.error;if(preview){preview.style.display="block";preview.textContent="貼り付け文字数："+raw.length+"文字";}if(button)button.disabled=true;return;}
- const rows=result.entries.map(h=>h.frameNumber+"枠 "+h.horseNumber+"番 "+h.name+"／"+(h.sexAge||"性齢不明")+"／"+(h.carriedWeight??"斤量不明")+"kg／"+(h.jockey||"騎手不明")).join("\n");
- if(status)status.textContent=result.entries.length+"頭を読み取りました。6項目（枠番・馬番・馬名・性齢・負担重量・騎手）を確認して登録してください。";
- if(preview){preview.style.display="block";preview.textContent=rows;}
+ const m=result.raceMeta||{}; const raceSummary=["開催日："+(m.date||"未取得"),"開催："+(m.meeting||"未取得"),"レース："+(m.race||"未取得"),"発走："+(m.startTime||"未取得"),"条件："+[m.ageCondition,m.raceClass,m.sexCondition,m.weightCondition].filter(Boolean).join("／"),"コース："+[m.distance?m.distance+"m":"",m.surface,m.direction].filter(Boolean).join("・")].join("\n"); const rows=result.entries.map(h=>h.frameNumber+"枠 "+h.horseNumber+"番 "+h.name+"／"+(h.sexAge||"性齢不明")+"／"+(h.carriedWeight??"斤量不明")+"kg／"+(h.jockey||"騎手不明")).join("\n");
+ if(status)status.textContent=result.entries.length+"頭とレース情報を読み取りました。開催日・競馬場・レース条件・距離・発走時刻・6項目（枠番・馬番・馬名・性齢・負担重量・騎手）を確認してください。";
+ if(preview){preview.style.display="block";preview.textContent=raceSummary+"\n\n【出走馬 "+result.entries.length+"頭】\n"+rows;}
  if(button)button.disabled=false;
 }
 function clearEntryCard(){
@@ -1560,13 +1558,21 @@ function registerEntryCard(){
   const past=entryCardRating(h.name);
   return {name:h.name,horseNumber:h.horseNumber,frameNumber:h.frameNumber,runningStyle:"unknown",odds:null,rating:past.rating,commonMemo:commonMemos[h.name]||"",raceMemo:"",sire:"",damsire:"",blinkers:"unknown",pastPerformanceCount:past.count,jockey:h.jockey,carriedWeight:h.carriedWeight};
  });
- const previous=horses;horses=next;
- if(!persist("jraHorsesV1",horses)){horses=previous;return;}
+ const previous=horses,previousRaces=raceRecords;
+ const distance=getSelectedDistance()||meta.distance||null;
+ const raceNumber=Number((String(meta.race||"").match(/(\d+)R/i)||[])[1]||0)||null;
+ const raceKey=[meta.date||"",meta.course||"",raceNumber||"",distance||"",meta.surface||""].join("|");
+ const raceRecord={id:"race-"+raceKey.replace(/[^0-9A-Za-z一-龠ぁ-んァ-ヶ_-]/g,"_"),raceKey,raceDate:meta.date||null,course:meta.course||null,raceNumber,distance,surface:meta.surface||null,fieldSize:next.length,going:document.getElementById("going")?.value||null,startTime:meta.startTime||null,meeting:meta.meeting||null,ageCondition:meta.ageCondition||null,raceClass:meta.raceClass||null,sexCondition:meta.sexCondition||null,weightCondition:meta.weightCondition||null,courseDirection:meta.direction||null,sourceName:"JRA公式貼付",recordedAt:new Date().toISOString()};
+ const existingRaceIndex=raceRecords.findIndex(r=>r.raceKey===raceKey);
+ if(meta.date&&meta.course&&distance&&meta.surface){if(existingRaceIndex>=0)raceRecords[existingRaceIndex]={...raceRecords[existingRaceIndex],...raceRecord,id:raceRecords[existingRaceIndex].id};else raceRecords=[raceRecord,...raceRecords];}
+ horses=next;
+ if(!persist("jraHorsesV1",horses)){horses=previous;raceRecords=previousRaces;return;}
+ if(meta.date&&meta.course&&distance&&meta.surface&&!persist("jraRaceRecordsV1",raceRecords)){horses=previous;raceRecords=previousRaces;persist("jraHorsesV1",previous);return;}
  lastCalculated=false;
  document.getElementById("savePredictionButton").disabled=true;
  document.getElementById("predictionStatus").textContent="出走馬を出馬表から登録しました。勝率を計算してください。";
  showHorses();
- document.getElementById("entryCardStatus").textContent=next.length+"頭を登録しました。過去走データと照合済みです。";
+ document.getElementById("entryCardStatus").textContent="レース情報と出走馬"+next.length+"頭を一括登録しました。過去走データと照合済みです。";
 }
 function deleteHorse(index){
  const h=horses[index];if(!h)return;
