@@ -183,6 +183,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div style="margin-top:12px">
 
 
+<div id="pastBulkEntryPanel">
 <div class="small">ここにJRA公式レース結果の本文、または見出し行付きの表データを貼り付けて登録します。個別の手入力欄・CSVファイル取込はありません。内容を確認し、下のプレビュー表の各セルをタップして修正してから端末内へ保存できます。</div>
 <label class="small" for="pastBulkText"><b>ここに貼り付け</b>（JRA公式レース結果をコピーして下の枠をタップ）</label>
 <textarea id="pastBulkText" rows="10" placeholder="この枠をタップして、コピーしたJRAレース結果を貼り付けてください"></textarea>
@@ -198,6 +199,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <button id="importPastBulkButton" type="button" onclick="importPastPerformanceBulk()" disabled>確認したデータを登録</button>
 <button id="overwritePastBulkButton" type="button" class="secondary" onclick="overwritePastPerformanceBulk()" disabled>既存データを確認して更新</button>
 </div>
+<button id="showPastBulkEntryButton" type="button" class="secondary" style="display:none;margin:8px 0" onclick="showPastPerformanceBulkInput()">次のJRA結果を登録する</button>
 <div id="pastStorageStatus" class="status" style="margin:10px 0"><b>保存状態：</b>端末内データを確認する前です。読み込み完了までお待ちください。</div>
 <div id="pastPerformanceStatus" class="status">過去走データ：読み込み待ち</div>
 <div id="pastPerformanceEditPanel" class="status" style="display:none"></div>
@@ -653,14 +655,16 @@ document.getElementById("pastPerformanceCsvFile")?.addEventListener("change",()=
 let pastPerformanceBulkRows=[];
 let pastPerformanceBulkHeaders=[];
 let pastPerformanceBulkRaceRecords=[];
-function clearPastPerformanceBulkInput(message){
+function clearPastPerformanceBulkInput(message,hideAfterSave=false){
  const input=document.getElementById("pastBulkText");if(input)input.value="";
  pastPerformanceBulkRows=[];pastPerformanceBulkHeaders=[];pastPerformanceBulkRaceRecords=[];
  const status=document.getElementById("pastBulkStatus");if(status)status.textContent=message||"入力内容をクリアしました。保存済みデータは消えていません。";
  ["pastBulkPreview","pastBulkRacePreview"].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent="";el.style.display="none";}});
  const table=document.getElementById("pastBulkEditTable");if(table){table.replaceChildren();table.style.display="none";}
  const button=document.getElementById("importPastBulkButton");if(button)button.disabled=true;
+ if(hideAfterSave){const panel=document.getElementById("pastBulkEntryPanel");if(panel)panel.style.display="none";const reopen=document.getElementById("showPastBulkEntryButton");if(reopen)reopen.style.display="inline-block";}
 }
+function showPastPerformanceBulkInput(){const panel=document.getElementById("pastBulkEntryPanel");if(panel)panel.style.display="block";const reopen=document.getElementById("showPastBulkEntryButton");if(reopen)reopen.style.display="none";}
 function renderPastBulkEditableTable(rows){
  const host=document.getElementById("pastBulkEditTable");host.replaceChildren();
  if(!pastPerformanceBulkHeaders.length||!rows.length){host.style.display="none";return;}
@@ -1154,7 +1158,7 @@ function overwritePastPerformanceBulk(){
  document.getElementById("importPastBulkButton").disabled=true;
  document.getElementById("overwritePastBulkButton").disabled=true;
  renderPastPerformanceList();
- clearPastPerformanceBulkInput("登録内容を保存しました。貼り付け内容とプレビューは自動でクリアしました。保存済みデータは残っています。");
+ clearPastPerformanceBulkInput("登録内容を保存しました。貼り付け欄とプレビューを閉じました。保存済みデータは残っています。",true);
 }
 function importPastPerformanceBulk(){
  applyPastBulkTableEdits();
@@ -1171,7 +1175,7 @@ function importPastPerformanceBulk(){
  const savedMessage=valid.length+"件の馬ごとの成績と、レース共通情報 "+newRaceRecords.length+"件を端末内に追加しました。既存データは保持されています。";
  document.getElementById("importPastBulkButton").disabled=true;
  renderPastPerformanceList();
- clearPastPerformanceBulkInput(savedMessage+" 貼り付け内容とプレビューは自動でクリアしました。");
+ clearPastPerformanceBulkInput(savedMessage+" 貼り付け欄とプレビューを閉じました。",true);
 }
 function addPastPerformance(){
  const value=id=>document.getElementById(id).value.trim();
