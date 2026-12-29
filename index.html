@@ -1044,8 +1044,9 @@ function previewPastPerformanceBulk(){
  const headers=rows[0].map((h,i)=>String(h||"").replace(/^\uFEFF/,"").trim()),aliases={"枠番":["枠"],"斤量":["負担重量"],"騎手":["騎手名"],"走破タイム":["タイム"],"上がり3F":["推定上り","推定上がり"],"調教師":["調教師名"]};
  pastPerformanceBulkHeaders=headers;
  const get=(row,name)=>{for(const key of [name,...(aliases[name]||[])]){const i=headers.indexOf(key);if(i>=0)return String(row[i]||"").trim();}return "";};
- const required=["馬名","レース日","競馬場","芝ダート","距離","調教師","単勝人気"];
+ const required=["馬名","レース日","競馬場","芝ダート","距離","単勝人気"];
  const missing=required.filter(x=>!headers.includes(x));
+ if(!headers.includes("調教師")&&!headers.includes("調教師名"))missing.push("調教師名");
  if(missing.length){status.textContent="必須列がありません："+missing.join("・")+"。見出し行を確認してください。";preview.style.display="none";return;}
  const lapIndex=headers.indexOf("ラップタイム");
  const groups=new Map();
