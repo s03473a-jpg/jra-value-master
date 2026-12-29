@@ -900,7 +900,7 @@ function parseJraStandardResultTextToTsv(raw){
  parsedJraPrintRaceLapTimes=(lapLine.match(/\d{1,2}\.\d{1,2}/g)||[]).map(Number);
  const last=text.match(/上り\s*4F\s*(\d{1,2}\.\d)\s*[-－–]\s*3F\s*(\d{1,2}\.\d)/);
  parsedJraPrintRaceLast4F=last?Number(last[1]):null;parsedJraPrintRaceLast3F=last?Number(last[2]):null;
- const starts=[],startRe=/^(\d{1,2}|中止)\s+枠(\d+)\S*\s+(\d{1,2})\s+(.+)$/;
+ const starts=[],startRe=/^(\d{1,2}|中止)\s+枠(\d+)\S*\s+(\d{1,2})(?:\s+(.+))?$/;
  lines.forEach((line,i)=>{const m=line.match(startRe);if(m)starts.push({i,m});});
  const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム","レース全体上り4F","レース全体上り3F"];
  const out=[headers.join("\t")],raceDate=date?date[1]+"/"+date[2].padStart(2,"0")+"/"+date[3].padStart(2,"0"):"";
