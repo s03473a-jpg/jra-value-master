@@ -1910,7 +1910,7 @@ async function fetchWindForecast(force=false){
   status.textContent="風予報を更新できませんでした："+String(e.message||e)+"。以前の保存データは変更していません。";
  }finally{windFetchInProgress=false;}
 }
-function switchWindToAuto(){windManualDraft=false;if(windInfo?.manualOverride){const previous=windInfo;windInfo={...windInfo,manualOverride:false};if(!persist("jraWindInfoV1",windInfo)){windInfo=previous;return;}}fetchWindForecast(true);}
+function switchWindToAuto(){windManualDraft=false;fetchWindForecast(true);}
 function configureWindAutoRefresh(){if(windRefreshTimer!==null){clearInterval(windRefreshTimer);windRefreshTimer=null;}const minutes=Number(document.getElementById("windRefreshMinutes").value)||0;if(minutes>0)windRefreshTimer=setInterval(()=>fetchWindForecast(false),minutes*60*1000);}
 function applyWindInfo(){const d=document.getElementById("windDirection").value,t=document.getElementById("windSpeed").value,v=Number(t);if(!d||t===""||!Number.isFinite(v)||v<0||v>60){alert("風向と0〜60m/sの風速を入力してください。");return;}const n={course:document.getElementById("course").value,direction:d,speed:v,forecastAt:document.getElementById("windForecastAt").value||null,savedAt:new Date().toISOString(),source:"手入力",manualOverride:true};if(!persist("jraWindInfoV1",n))return;windInfo=n;windManualDraft=false;renderWindStatus();}
 function escapeHTML(s){
