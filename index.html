@@ -701,10 +701,13 @@ function parseJraPrintPageToTsv(raw){
  // JRA印刷表では馬体重の増減が独立セルになり、見出し末尾に空セルが残る形式がある。
  // その場合、馬体重より後ろの調教師名・人気はデータ行だけ1列右へずれる。
  horses.forEach((r,i)=>{const bc=v(r,c.body),bm=bc.match(/^([\d,]+)\s*(?:\(([+\-＋－−]?\d+)\)|（([+\-＋－−]?\d+)）)?$/),body=bm?bm[1].replace(/,/g,""):bc;
- const separateChange=/^[+\-＋－−]?\d+$/.test(v(r,c.body+1));
- const change=(bm&&(bm[2]||bm[3]))||(separateChange?v(r,c.body+1):"");
- const tailShift=separateChange&&/^[+\-＋－−]?\d+$/.test(v(r,c.trainer))&&!!v(r,c.trainer+1)?1:0;
- const trainer=v(r,c.trainer+tailShift),pop=v(r,c.pop+tailShift),carried=v(r,c.w).replace(/[▲△]/g,"");
+ const tailCells=r.map((value,index)=>({value:clean(value),index})).filter(x=>x.index>c.body&&x.value!=="");
+ const numericTail=tailCells.filter(x=>/^[+\-＋－−]?\d+$/.test(x.value));
+ const trainerCell=tailCells.slice().reverse().find(x=>/[一-龯々ぁ-んァ-ヶ]/.test(x.value)&&!/^\d/.test(x.value));
+ const popularityCell=trainerCell?tailCells.find(x=>x.index>trainerCell.index&&/^(?:[1-9]|1[0-8])$/.test(x.value)):null;
+ const changeCell=numericTail.find(x=>x.index===c.body+1)||numericTail.find(x=>x.index<trainerCell?.index);
+ const change=(bm&&(bm[2]||bm[3]))||(changeCell?changeCell.value:"");
+ const trainer=trainerCell?trainerCell.value:v(r,c.trainer),pop=popularityCell?popularityCell.value:v(r,c.pop),carried=v(r,c.w).replace(/[▲△]/g,"");
  out.push([v(r,c.p),v(r,c.f),v(r,c.n),v(r,c.horse).replace(/\s*ブリンカー着用\s*$/,""),v(r,c.age),carried,v(r,c.j),v(r,c.time),v(r,c.margin),v(r,c.corner).replace(/(\d)[‐‑‒–—−－ー](?=\d)/g,"$1-"),v(r,c.last),body,change,trainer,pop,d?d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0"):"",course,surface,distance,going,String(field),carried,v(r,c.j),v(r,c.time),v(r,c.last),"JRA公式印刷用ページ",weather,rn?(rn[1]||rn[2]||""):"",i===0?age:"",i===0?klass:"",i===0?sex:"",i===0?designation:"",i===0?weight:"",direction,i===0?laps:""].join("\t"));
  });
  return out.length>1?out.join("\n"):null;
