@@ -781,7 +781,7 @@ function parseSingleJraPrintPageToTsv(raw){
   const out=[headers.join("\t")],raceDate=dateMatch?dateMatch[1]+"/"+dateMatch[2].padStart(2,"0")+"/"+dateMatch[3].padStart(2,"0"):"";
   for(let k=0;k<starts.length;k++){
    const {i,m}=starts[k],block=ls.slice(i,starts[k+1]?.i??ls.length),joined=block.join(" ");
-   const ageMatch=joined.match(/(牡|牝|セ)\s*(\d+)/);if(!ageMatch)continue;
+   const ageMatch=joined.match(/(牡|牝|セ|せん)\s*(\d+)/);if(!ageMatch)continue;
    const prefix=joined.match(/^(?:(?:\d{1,2})|中止)\s+枠\d+\S*\s+\d{1,2}\s*/);
    const name=joined.slice(prefix?prefix[0].length:0,joined.indexOf(ageMatch[0])).replace(/ブリンカー着用/g,"").trim();
    const afterAge=joined.slice(joined.indexOf(ageMatch[0])+ageMatch[0].length);
