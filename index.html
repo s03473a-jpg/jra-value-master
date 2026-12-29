@@ -183,6 +183,19 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div class="card">
 <h2>過去走データ登録</h2>
 <div class="small">馬ごとに過去のレース結果を1件ずつ保存します。JRA公式資料を優先し、確認できない項目は空欄で構いません。登録データはこの端末内だけに保存されます。</div>
+<details class="status" style="margin:12px 0">
+<summary><strong>複数の過去走をまとめて入力（CSVファイル不要）</strong></summary>
+<div style="margin-top:10px">
+<div class="small">表形式のデータをコピーして、ここに貼り付けます。1行目は見出し行にしてください。列名はCSVテンプレートと同じです。Excelは不要で、タブ区切りの表をコピーできるテキストアプリ等から利用できます。</div>
+<div class="small">必須列：馬名・レース日・競馬場・芝ダート・距離。任意列：馬場・着順・出走頭数・枠番・馬番・斤量・騎手・走破タイム・上がり3F・コーナー通過順位・ラップタイム・出典・出典URL・掲載日・資料ID。</div>
+<textarea id="pastBulkText" rows="6" placeholder="馬名	レース日	競馬場	芝ダート	距離	馬場	着順	出走頭数	走破タイム	上がり3F	出典
+サンプルホース	2026/01/01	東京	芝	1600	良	3	16	1:34.5	33.8	JRA公式"></textarea>
+<button type="button" class="secondary" onclick="previewPastPerformanceBulk()">貼り付け内容を確認</button>
+<div id="pastBulkStatus" class="status">まだ確認されていません。</div>
+<div id="pastBulkPreview" class="status" style="white-space:pre-wrap;display:none"></div>
+<button type="button" id="importPastBulkButton" onclick="importPastPerformanceBulk()" disabled>確認済みデータを端末に登録</button>
+</div>
+</details>
 <label class="small" for="pastHorseName">馬名</label>
 <input id="pastHorseName" placeholder="過去走の馬名">
 <label class="small" for="pastRaceDate">レース日</label>
@@ -627,6 +640,65 @@ document.getElementById("pastPerformanceCsvFile")?.addEventListener("change",()=
  document.getElementById("pastPerformanceCsvStatus").textContent="CSVを選択しました。内容確認を実行してください。";
  document.getElementById("pastPerformanceCsvPreview").style.display="none";
 });
+let pastPerformanceBulkRows=[];
+function previewPastPerformanceBulk(){
+ const text=document.getElementById("pastBulkText").value.trim();
+ const status=document.getElementById("pastBulkStatus"),preview=document.getElementById("pastBulkPreview"),button=document.getElementById("importPastBulkButton");
+ pastPerformanceBulkRows=[];button.disabled=true;
+ if(!text){status.textContent="データを貼り付けてください。";preview.style.display="none";return;}
+ const lines=text.split(/\r?\n/).filter(line=>line.trim());
+ const rows=lines.map(line=>line.split("\t").map(v=>v.trim()));
+ if(rows.length<2){status.textContent="見出し行とデータ行が必要です。表をコピーして貼り付けてください。";preview.style.display="none";return;}
+ const headers=rows[0],required=["馬名","レース日","競馬場","芝ダート","距離"];
+ const missing=required.filter(x=>!headers.includes(x));
+ if(missing.length){status.textContent="必須列がありません："+missing.join("・")+"。見出し行を確認してください。";preview.style.display="none";return;}
+ const get=(row,name)=>{const i=headers.indexOf(name);return i>=0?String(row[i]||"").trim():"";};
+ pastPerformanceBulkRows=rows.slice(1).map((row,i)=>{
+  const raceDate=normalizeRaceDate(get(row,"レース日"));
+  const sourceName=get(row,"出典")||"その他・手入力";
+  const record={
+   id:"past-bulk-"+Date.now()+"-"+i+"-"+Math.random().toString(36).slice(2,7),
+   horseName:get(row,"馬名"),raceDate,course:get(row,"競馬場"),surface:get(row,"芝ダート"),
+   distance:csvNum(get(row,"距離")),going:get(row,"馬場")||null,
+   finishPosition:csvNum(get(row,"着順")),fieldSize:csvNum(get(row,"出走頭数")),
+   frameNumber:csvNum(get(row,"枠番")),horseNumber:csvNum(get(row,"馬番")),
+   carriedWeight:csvNum(get(row,"斤量")),jockey:get(row,"騎手")||null,
+   raceTime:get(row,"走破タイム")||null,last3F:csvNum(get(row,"上がり3F")),
+   cornerOrder:get(row,"コーナー通過順位")||null,
+   lapTimes:get(row,"ラップタイム")?get(row,"ラップタイム").split(/[;,]/).map(x=>Number(x.trim())):null,
+   source:{name:sourceName,type:sourceName==="JRA公式"?"official":sourceName==="JBISサーチ"?"crosscheck":sourceName==="吉馬ラボ"?"vendor_reference":"manual",url:get(row,"出典URL")||null,sourceRecordId:get(row,"資料ID")||null,publishedAt:normalizeRaceDate(get(row,"掲載日"))||null,retrievedAt:new Date().toISOString()},
+   officialCheck:{status:"未照合",note:null,checkedAt:null},recordedAt:new Date().toISOString()
+  };
+  Object.assign(record,validatePastPerformanceRecord(record));
+  const errors=[];
+  if(!record.horseName)errors.push("馬名なし");
+  if(!record.raceDate)errors.push("日付不正");
+  if(!["札幌","函館","福島","新潟","東京","中山","中京","京都","阪神","小倉"].includes(record.course))errors.push("競馬場不正");
+  if(!["芝","ダート","障害"].includes(record.surface))errors.push("芝ダート不正");
+  if(!Number.isInteger(record.distance)||record.distance<1000||record.distance>5000)errors.push("距離不正");
+  if(record.finishPosition!=null&&record.fieldSize!=null&&record.finishPosition>record.fieldSize)errors.push("着順と頭数不整合");
+  if(record.lapTimes?.some(x=>!Number.isFinite(x)||x<8||x>30))errors.push("ラップタイム不正");
+  return {record,errors,row:i+2};
+ });
+ const seen=new Set(pastPerformances.map(p=>JSON.stringify([p.horseName,p.raceDate,p.course,p.distance])));
+ let duplicates=0;
+ pastPerformanceBulkRows.forEach(x=>{if(x.errors.length)return;const k=JSON.stringify([x.record.horseName,x.record.raceDate,x.record.course,x.record.distance]);if(seen.has(k)){x.duplicate=true;duplicates++;}else seen.add(k);});
+ const invalid=pastPerformanceBulkRows.filter(x=>x.errors.length);
+ const valid=pastPerformanceBulkRows.length-invalid.length-duplicates;
+ preview.textContent="読込："+pastPerformanceBulkRows.length+"件\n登録可能："+valid+"件\n重複候補："+duplicates+"件（登録対象外）\n入力エラー："+invalid.length+"件"+(invalid.length?"\n"+invalid.slice(0,15).map(x=>"行"+x.row+"："+x.errors.join("・")).join("\n"):"");
+ preview.style.display="block";status.textContent="内容を確認してください。出典の真正性は自動確認していません。";
+ button.disabled=valid===0;
+}
+function importPastPerformanceBulk(){
+ const valid=pastPerformanceBulkRows.filter(x=>!x.errors.length&&!x.duplicate);
+ if(!valid.length){alert("登録できるデータがありません。");return;}
+ if(!confirm(valid.length+"件を端末内に追加します。既存データは上書きしません。よろしいですか？"))return;
+ const old=pastPerformances.slice();pastPerformances=[...valid.map(x=>x.record),...pastPerformances];
+ if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}
+ document.getElementById("pastBulkStatus").textContent=valid.length+"件を端末内に登録しました。既存データは保持されています。";
+ document.getElementById("importPastBulkButton").disabled=true;
+ renderPastPerformanceList();
+}
 function addPastPerformance(){
  const value=id=>document.getElementById(id).value.trim();
  const horseName=value("pastHorseName"),raceDate=normalizeRaceDate(value("pastRaceDate"));
