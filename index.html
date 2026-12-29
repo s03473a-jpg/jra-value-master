@@ -1437,42 +1437,42 @@ function entryCardRows(){
    // netkeiba等の簡易出馬表：馬番単独行→馬名→性齢・DBリンク・騎手・斤量→オッズ
    const numberStarts=[];
    lines.forEach((line,i)=>{
-    if(/^\\d{1,2}$/.test(line)&&Number(line)>=1&&Number(line)<=18&&i+2<lines.length&&
-       !/^\\d+(?:\\.\\d+)?$/.test(lines[i+1])&&!/人気|kg|\\(前計/.test(lines[i+2])){
+    if(/^\d{1,2}$/.test(line)&&Number(line)>=1&&Number(line)<=18&&i+2<lines.length&&
+       !/^\d+(?:\.\d+)?$/.test(lines[i+1])&&!/人気|kg|\(前計/.test(lines[i+2])){
      numberStarts.push({i,number:Number(line)});
     }
    });
    if(!numberStarts.length)return {error:"出走馬の馬番行を検出できませんでした。簡易出馬表の本文をそのまま貼り付けてください。"};
    for(let n=0;n<numberStarts.length;n++){
     const st=numberStarts[n],block=lines.slice(st.i+1,numberStarts[n+1]?.i??lines.length);
-    const name=(block[0]||"").replace(/\\s+/g," ").trim();
+    const name=(block[0]||"").replace(/\s+/g," ").trim();
     if(!name||/取消|除外|競走中止/.test(name))continue;
-    const detail=block.find(x=>/^[牡牝セ]\\d+/.test(x))||"";
-    const sexMatch=detail.match(/^([牡牝セ]\\d+)/);
-    const weightMatch=detail.match(/(\\d+(?:\\.\\d+)?)\\s*$/);
-    const jockeyMatch=detail.match(/データベース\\s*(.*?)\\s*\\d+(?:\\.\\d+)?\\s*$/);
+    const detail=block.find(x=>/^[牡牝セ]\d+/.test(x))||"";
+    const sexMatch=detail.match(/^([牡牝セ]\d+)/);
+    const weightMatch=detail.match(/(\d+(?:\.\d+)?)\s*$/);
+    const jockeyMatch=detail.match(/データベース\s*(.*?)\s*\d+(?:\.\d+)?\s*$/);
     let odds=null;
-    for(const line of block.slice(1,5)){if(/^\\d+(?:\\.\\d+)?$/.test(line)){odds=Number(line);break;}}
+    for(const line of block.slice(1,5)){if(/^\d+(?:\.\d+)?$/.test(line)){odds=Number(line);break;}}
     entries.push({name,horseNumber:st.number,frameNumber:null,sexAge:sexMatch?sexMatch[1]:"",carriedWeight:weightMatch?Number(weightMatch[1]):null,jockey:jockeyMatch?jockeyMatch[1].trim():"",odds});
    }
   }else{
    for(let n=0;n<starts.length;n++){
     const st=starts[n],block=lines.slice(st.i+1,starts[n+1]?.i??lines.length);
     let nameIndex=0;
-    while(nameIndex<block.length&&(/^(ブリンカー着用|勝負服の画像)$/.test(block[nameIndex])||/^\\d{1,2}番?$/.test(block[nameIndex])))nameIndex++;
+    while(nameIndex<block.length&&(/^(ブリンカー着用|勝負服の画像)$/.test(block[nameIndex])||/^\d{1,2}番?$/.test(block[nameIndex])))nameIndex++;
     const name=block[nameIndex]||"";
     if(!name||/^(取消|除外|競走中止)$/.test(name))continue;
     let odds=null;
-    for(let i=nameIndex+1;i<Math.min(block.length,nameIndex+5);i++){if(/^\\d+(?:\\.\\d+)?$/.test(block[i])){odds=Number(block[i]);break;}}
-    const sexIndex=block.findIndex(x=>/^[牡牝セ]\\d+\\//.test(x));
+    for(let i=nameIndex+1;i<Math.min(block.length,nameIndex+5);i++){if(/^\d+(?:\.\d+)?$/.test(block[i])){odds=Number(block[i]);break;}}
+    const sexIndex=block.findIndex(x=>/^[牡牝セ]\d+\//.test(x));
     let carriedWeight=null,jockey="";
     if(sexIndex>=0){
      for(let i=sexIndex+1;i<Math.min(block.length,sexIndex+5);i++){
-      const wm=block[i].match(/^(\\d+(?:\\.\\d+)?)kg$/);
+      const wm=block[i].match(/^(\d+(?:\.\d+)?)kg$/);
       if(wm){carriedWeight=Number(wm[1]);jockey=block[i+1]||"";break;}
      }
     }
-    entries.push({name:name.replace(/\\s+/g," ").trim(),horseNumber:st.number,frameNumber:st.frame,sexAge:sexIndex>=0?block[sexIndex]:"",carriedWeight,jockey,odds});
+    entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:st.number,frameNumber:st.frame,sexAge:sexIndex>=0?block[sexIndex]:"",carriedWeight,jockey,odds});
    }
   }
  if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名を含むJRA公式出馬表を貼り付けてください。"};
