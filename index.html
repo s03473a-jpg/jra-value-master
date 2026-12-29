@@ -872,7 +872,52 @@ function applyPastBulkTableEdits(){
 
 let parsedJraPrintRaceLapTimes=[];
 let parsedJraPrintRaceLast4F=null,parsedJraPrintRaceLast3F=null;
+function parseJraStandardResultTextToTsv(raw){
+ const text=String(raw||"");
+ if(!/レース結果/.test(text)||!/ハロンタイム/.test(text)||!/コース：/.test(text)||!/枠\d+\S*\s+\d{1,2}\s+/.test(text))return null;
+ const clean=x=>String(x||"").replace(/\u00a0/g," ").replace(/[　]/g," ").replace(/\s+/g," ").trim();
+ const lines=text.split(/\r?\n/).map(clean);
+ const date=text.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/),course=text.match(/回(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)\d+日/),race=text.match(/(\d{1,2})レース/);
+ const weather=(text.match(/天候\s*([^\s　]+)/)||[])[1]||"";
+ const goingMatch=text.match(/(?:ダート|芝)\s*(良|稍重|重|不良)/),going=goingMatch?goingMatch[1]:"";
+ const ci=text.match(/コース：\s*([\d,]+)メートル（(芝|ダート)(?:・(右|左|直線))?）/);
+ const distance=ci?ci[1].replace(/,/g,""):"",surface=ci?ci[2]:"",direction=ci?ci[3]||"":"";
+ const age=(text.match(/(?:^|\n)\s*(\d歳(?:以上|以下)?)/)||[])[1]||"";
+ const klass=(text.match(/(?:\d歳)?\s*(新馬|未勝利|オープン|\d勝クラス)/)||[])[1]||"";
+ const sex=/牝［指定］|牝[指定]/.test(text)?"牝馬限定":/牡［指定］|牡[指定]/.test(text)?"牡馬限定":"";
+ const designation=/［指定］|[（(]指定[）)]/.test(text)?"指定":"";
+ const weightCondition=(text.match(/(馬齢|定量|ハンデ)/)||[])[1]||"";
+ const lapLine=(text.match(/ハロンタイム\s*([^\n]+)/)||[])[1]||"";
+ parsedJraPrintRaceLapTimes=(lapLine.match(/\d{1,2}\.\d{1,2}/g)||[]).map(Number);
+ const last=text.match(/上り\s*4F\s*(\d{1,2}\.\d)\s*[-－–]\s*3F\s*(\d{1,2}\.\d)/);
+ parsedJraPrintRaceLast4F=last?Number(last[1]):null;parsedJraPrintRaceLast3F=last?Number(last[2]):null;
+ const starts=[],startRe=/^(\d{1,2}|中止)\s+枠(\d+)\S*\s+(\d{1,2})\s+(.+)$/;
+ lines.forEach((line,i)=>{const m=line.match(startRe);if(m)starts.push({i,m});});
+ const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム","レース全体上り4F","レース全体上り3F"];
+ const out=[headers.join("\t")],raceDate=date?date[1]+"/"+date[2].padStart(2,"0")+"/"+date[3].padStart(2,"0"):"";
+ for(let k=0;k<starts.length;k++){
+  const {i,m}=starts[k],block=lines.slice(i,starts[k+1]?.i??lines.length),joined=block.join(" ");
+  const prefix=joined.match(/^(?:(?:\d{1,2})|中止)\s+枠\d+\S*\s+\d{1,2}\s+/);
+  const afterName=joined.slice(prefix?prefix[0].length:0);
+  const am=afterName.match(/^(.*?)\s+(牡|牝|セ|せん)\s*(\d+)\s+([\d.]+)\s+(.+?)\s+(\d{1,2}:\d{2}\.\d)(?:\s+(.*))?$/);
+  if(!am)continue;
+  const name=clean(am[1]),sexAge=am[2]+am[3],carried=am[4],jockey=clean(am[5]),time=am[6];
+  const bodyMatch=joined.match(/(\d{3,4})\s*\(([+\-＋－−]?\d+)\)/);
+  let last3="",body="",change="",trainer="",pop="",corner="",margin="";
+  if(bodyMatch){
+   body=bodyMatch[1];change=bodyMatch[2];
+   const beforeBody=joined.slice(joined.indexOf(time)+time.length,bodyMatch.index).trim();
+   const decimals=[...beforeBody.matchAll(/(?:^|\s)(\d{1,2}\.\d)(?=\s|$)/g)];
+   if(decimals.length){const dm=decimals[decimals.length-1];last3=dm[1];const beforeLast=beforeBody.slice(0,dm.index).trim();const nums=beforeLast.match(/(?:^|\s)(\d{1,2}(?:\s+\d{1,2}){1,3})$/);if(nums){corner=nums[1].trim().replace(/\s+/g,"-");margin=beforeLast.slice(0,nums.index).trim();}else margin=beforeLast;}else margin=beforeBody;
+   const afterBody=joined.slice(bodyMatch.index+bodyMatch[0].length).trim();const pm=afterBody.match(/^(.*?)\s+(\d{1,2})$/);if(pm){trainer=clean(pm[1]);pop=pm[2];}
+  }else{const after=joined.slice(joined.indexOf(time)+time.length).trim();margin=after.replace(/\b\d{1,2}(?:\s+\d{1,2}){1,3}\s*$/,"").trim();}
+  const row=[m[1],m[2],m[3],name,sexAge,carried,jockey,time,margin,corner,last3,body,change,trainer,pop,raceDate,course?course[1]:"",surface,distance,going,String(starts.length),carried,jockey,time,last3,"JRA公式結果テキスト（貼り付け取込）",weather,race?race[1]:"",age,klass,sex,designation,weightCondition,direction,parsedJraPrintRaceLapTimes.join(","),parsedJraPrintRaceLast4F??"",parsedJraPrintRaceLast3F??""];
+  out.push(row.join("\t"));
+ }
+ return out.length>1?out.join("\n"):null;
+}
 function parseSingleJraPrintPageToTsv(raw){
+ const standardText=parseJraStandardResultTextToTsv(raw);if(standardText)return standardText;
  parsedJraPrintRaceLapTimes=[];parsedJraPrintRaceLast4F=null;parsedJraPrintRaceLast3F=null;
  const lines=String(raw||"").split(/\r?\n/);
  const clean=v=>String(v||"").replace(/<br\s*\/?\s*>/gi," ").replace(/\*\*/g,"").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
