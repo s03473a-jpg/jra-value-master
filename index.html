@@ -1821,8 +1821,6 @@ function exportPastPerformancesCSV(){
 function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-document.getElementById("horse").addEventListener("change",()=>{const n=document.getElementById("horse").value.trim();document.getElementById("commonMemo").value=commonMemos[n]||"";});
-document.getElementById("horse").addEventListener("input",renderHorsePastSummary);
 function normalizeRaceDate(value){
  const raw=String(value||"").trim();
  const digits=raw.replace(/[^0-9]/g,"");
