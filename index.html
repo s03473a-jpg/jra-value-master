@@ -1429,15 +1429,15 @@ function entryCardRows(){
    if(!name||!Number.isInteger(num)||num<1||num>18||/取消|除外|競走中止/.test(name))continue;
    entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
   }
- }else if(lines.some(line=>line.includes("\\t"))){
+ }else if(lines.some(line=>line.includes("\t"))){
   // netkeiba等の一覧表をタブ区切りで貼り付けた形式：枠・馬番・馬名・性齢・斤量・騎手・オッズを読む
-  const tableRows=lines.filter(line=>line.includes("\\t"));
+  const tableRows=lines.filter(line=>line.includes("\t"));
   for(const line of tableRows){
-   const row=line.split("\\t").map(x=>x.trim());
+   const row=line.split("\t").map(x=>x.trim());
    const frame=Number(String(row[0]||"").replace(/[^0-9]/g,""));
    const num=Number(String(row[1]||"").replace(/[^0-9]/g,""));
-   const name=(row[3]||"").replace(/\\s+/g," ").trim();
-   if(!/^[1-8]$/.test(String(frame))||!Number.isInteger(num)||num<1||num>18||!name||!/^[牡牝セ]\\d+/.test(row[4]||""))continue;
+   const name=(row[3]||"").replace(/\s+/g," ").trim();
+   if(!/^[1-8]$/.test(String(frame))||!Number.isInteger(num)||num<1||num>18||!name||!/^[牡牝セ]\d+/.test(row[4]||""))continue;
    entries.push({name,horseNumber:num,frameNumber:frame,sexAge:row[4]||"",carriedWeight:parseNum(row[5]),jockey:row[6]||"",odds:parseNum(row[9])});
   }
   if(!entries.length)return {error:"枠番・馬番つきの一覧表を読み取れませんでした。枠／馬番／馬名がタブ区切りで含まれているか確認してください。"};
