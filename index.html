@@ -145,8 +145,6 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="jraPdfFile">JRA公式 成績表PDF</label>
 <input id="jraPdfFile" type="file" accept="application/pdf,.pdf">
 <button id="extractPdfButton" onclick="extractJraPdf()" disabled>PDFから文字情報を抽出</button>
-<button id="ocrPdfButton" class="secondary" type="button" onclick="ocrJraPdf()" disabled>画像PDFを日本語OCRで読み取る</button>
-<div id="ocrPdfStatus" class="status">画像型PDFの場合はこちらを実行してください。OCRデータは端末内で処理します。</div>
 <div id="pdfImportStatus" class="status">PDF未選択</div>
 <div id="pdfExtractPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
 <button id="downloadPdfTextButton" class="secondary" onclick="downloadExtractedPdfText()" disabled>抽出テキストを保存</button>
@@ -1366,8 +1364,6 @@ document.getElementById("jraPdfFile").addEventListener("change",e=>{
  selectedJraPdf=e.target.files&&e.target.files[0]||null;
  extractedJraPdfText="";
  document.getElementById("extractPdfButton").disabled=!selectedJraPdf;
- document.getElementById("ocrPdfButton").disabled=!selectedJraPdf;
- document.getElementById("ocrPdfStatus").textContent=selectedJraPdf?"画像PDFの場合は「画像PDFを日本語OCRで読み取る」を実行してください。":"PDF未選択";
 document.getElementById("downloadPdfTextButton").disabled=true;
  document.getElementById("analyzePdfButton").disabled=true;
  document.getElementById("pdfAnalysisPreview").style.display="none";
@@ -1477,91 +1473,6 @@ async function extractJraPdf(){
  }catch(err){
   status.textContent="抽出できませんでした："+(err&&err.message?err.message:"PDF解析エラー");
  }finally{button.disabled=!selectedJraPdf;}
-}
-async function loadTesseract(){
- if(window.Tesseract)return window.Tesseract;
- if(window.__tesseractLoading)return window.__tesseractLoading;
- window.__tesseractLoading=new Promise((resolve,reject)=>{
-  const script=document.createElement("script");
-  script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error("OCRライブラリを読み込めませんでした。"));
-  script.onerror=()=>reject(new Error("OCRライブラリの読み込みに失敗しました。インターネット接続を確認してください。"));
-  document.head.appendChild(script);
- });
- return window.__tesseractLoading;
-}
-async function ocrJraPdf(){
- if(!selectedJraPdf)return;
- const button=document.getElementById("ocrPdfButton");
- const status=document.getElementById("ocrPdfStatus");
- if(selectedJraPdf.size>30*1024*1024){status.textContent="ファイルが30MBを超えています。30MB以下のPDFを選択してください。";return;}
- button.disabled=true;
- document.getElementById("extractPdfButton").disabled=true;
- status.textContent="OCRライブラリを準備しています…";
- let worker=null;
- try{
-  const pdfjs=await loadPdfJs();
-  const Tesseract=await loadTesseract();
-  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf=await pdfjs.getDocument({
-   data:await selectedJraPdf.arrayBuffer(),
-   cMapUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
-   cMapPacked:true,
-   standardFontDataUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/",
-   useSystemFonts:true
-  }).promise;
-  if(pdf.numPages>50)throw new Error("OCRは50ページまでです。PDFを分割してお試しください。");
-  worker=await Tesseract.createWorker("jpn",1,{
-   logger:m=>{
-    if(m.status==="recognizing text"){
-     const pct=Math.round((m.progress||0)*100);
-     status.textContent="日本語OCR実行中… "+(window.__jraOcrPage||1)+" / "+pdf.numPages+" ページ（"+pct+"%）";
-    }else if(m.status==="loading language traineddata"){
-     status.textContent="日本語認識データを準備しています…";
-    }
-   },
-   workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
-   langPath:"https://tessdata.projectnaptha.com/4.0.0",
-  });
-  const pages=[];
-  for(let n=1;n<=pdf.numPages;n++){
-   window.__jraOcrPage=n;
-   status.textContent="PDFを画像化して日本語OCR中… "+n+" / "+pdf.numPages+" ページ";
-   const page=await pdf.getPage(n);
-   const viewport=page.getViewport({scale:2});
-   const canvas=document.createElement("canvas");
-   canvas.width=Math.ceil(viewport.width);
-   canvas.height=Math.ceil(viewport.height);
-   const ctx=canvas.getContext("2d",{willReadFrequently:true});
-   await page.render({canvasContext:ctx,viewport}).promise;
-   const result=await worker.recognize(canvas);
-   const text=(result&&result.data&&result.data.text||"").trim();
-   pages.push("===== "+n+"ページ（日本語OCR）=====\n"+(text||"（このページから文字を認識できませんでした）"));
-   canvas.width=1;canvas.height=1;
-   await page.cleanup();
-  }
-  extractedJraPdfText="ファイル名："+selectedJraPdf.name+"\nページ数："+pdf.numPages+"\n抽出方式：日本語OCR（ブラウザ内処理）\n抽出日時："+new Date().toLocaleString("ja-JP")+"\n\n"+pages.join("\n\n");
-  const preview=document.getElementById("pdfExtractPreview");
-  const esc=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-  preview.innerHTML=pages.map((p,i)=>{
-   const body=p.replace(/^===== .*?=====\n/,"");
-   return '<section style="border:1px solid #777;border-radius:8px;padding:10px;margin:10px 0"><strong>===== '+(i+1)+'ページ（日本語OCR）=====</strong><pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:inherit">'+esc(body)+'</pre></section>';
-  }).join("");
-  preview.style.display="block";
-  document.getElementById("downloadPdfTextButton").disabled=false;
-  document.getElementById("analyzePdfButton").disabled=false;
-  document.getElementById("pdfAnalysisPreview").style.display="none";
-  document.getElementById("pdfAnalysisStatus").textContent="OCR結果を抽出しました。成績項目の候補を整理して確認できます。";
-  const recognized=pages.reduce((n,p)=>n+(p.replace(/^[\s\S]*?=====\n/,"").replace(/（このページから文字を認識できませんでした）/g,"").trim().length),0);
-  status.textContent="日本語OCR完了："+pdf.numPages+"ページ／認識文字数の目安 "+recognized.toLocaleString()+"文字。馬名・数字は原本と照合してください。";
- }catch(err){
-  status.textContent="OCRできませんでした："+(err&&err.message?err.message:"OCR処理エラー");
- }finally{
-  if(worker){try{await worker.terminate();}catch(e){}}
-  button.disabled=!selectedJraPdf;
-  document.getElementById("extractPdfButton").disabled=!selectedJraPdf;
-  delete window.__jraOcrPage;
- }
 }
 function analyzeJraPdfText(){
  if(!extractedJraPdfText)return;
