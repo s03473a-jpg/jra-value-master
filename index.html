@@ -44,6 +44,12 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="raceDate">開催日</label>
 <input id="raceDate" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY/MM/DD（例：2026/12/29）" autocomplete="off">
 <input id="race" placeholder="例：11R 有馬記念">
+<label class="small" for="raceStartTime">発走時刻</label><input id="raceStartTime" type="text" placeholder="例：10:00">
+<label class="small" for="raceMeeting">開催回・日次</label><input id="raceMeeting" type="text" placeholder="例：5回中山7日">
+<label class="small" for="raceAgeCondition">年齢条件</label><input id="raceAgeCondition" type="text" placeholder="例：2歳">
+<label class="small" for="raceClass">クラス</label><input id="raceClass" type="text" placeholder="例：未勝利">
+<label class="small" for="raceSexCondition">性別条件・指定</label><input id="raceSexCondition" type="text" placeholder="例：牝［指定］">
+<label class="small" for="raceWeightCondition">負担重量条件</label><input id="raceWeightCondition" type="text" placeholder="例：馬齢">
 <label class="small" for="course">競馬場</label>
 <select id="course">
 <option>札幌</option><option>函館</option><option>福島</option>
@@ -1412,6 +1418,14 @@ function updateEntryCardInputStatus(){
  if(preview)preview.style.display="none";
  if(button)button.disabled=true;
 }
+function applyEntryCardRaceMeta(meta){
+ if(!meta)return;
+ const set=(id,value)=>{const el=document.getElementById(id);if(el&&value!==null&&value!==undefined&&value!=="")el.value=value;};
+ set("raceDate",meta.date);set("course",meta.course);set("race",meta.race);set("surface",meta.surface);
+ set("raceStartTime",meta.startTime);set("raceMeeting",meta.meeting);set("raceAgeCondition",meta.ageCondition);
+ set("raceClass",meta.raceClass);set("raceSexCondition",meta.sexCondition);set("raceWeightCondition",meta.weightCondition);
+ if(meta.distance){const el=document.getElementById("distance");if(el){if([...el.options].some(o=>Number(o.value)===meta.distance))el.value=String(meta.distance);else{el.value="other";const custom=document.getElementById("customDistance");if(custom){custom.style.display="block";custom.value=meta.distance;}}}}
+}
 function previewEntryCard(){
  const raw=document.getElementById("entryCardText")?.value||"";
  const status=document.getElementById("entryCardStatus");
@@ -1419,6 +1433,7 @@ function previewEntryCard(){
  const button=document.getElementById("registerEntryCardButton");
  if(!raw.trim()){if(status)status.textContent="出馬表が空です。出馬表をコピーして貼り付けてください。";if(button)button.disabled=true;return;}
  const result=entryCardRows();
+ if(!result.error)applyEntryCardRaceMeta(result.raceMeta);
  if(result.error){if(status)status.textContent="読み取りできませんでした："+result.error;if(preview){preview.style.display="block";preview.textContent="貼り付け文字数："+raw.length+"文字";}if(button)button.disabled=true;return;}
  const rows=result.entries.map(h=>h.frameNumber+"枠 "+h.horseNumber+"番 "+h.name+"／"+(h.sexAge||"性齢不明")+"／"+(h.carriedWeight??"斤量不明")+"kg／"+(h.jockey||"騎手不明")).join("\n");
  if(status)status.textContent=result.entries.length+"頭を読み取りました。6項目（枠番・馬番・馬名・性齢・負担重量・騎手）を確認して登録してください。";
@@ -1519,21 +1534,26 @@ function entryCardRows(){
  }
  if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名を含むJRA公式出馬表を貼り付けてください。"};
  const unique=new Set();for(const h of entries){if(unique.has(h.horseNumber))return {error:"馬番 "+h.horseNumber+" が重複しています。貼り付け内容を確認してください。"};unique.add(h.horseNumber);}
- const dateMatch=isJraVertical?null:raw.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
- const venueMatch=isJraVertical?null:raw.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/);
- const raceMatch=isJraVertical?null:raw.match(/(\d{1,2})レース\s*\n?([^\n]+)/);
- const distanceMatch=isJraVertical?null:raw.match(/コース：\s*([1-9,]+)メートル（(芝|ダート)/);
- return {entries,raceMeta:{date:dateMatch?dateMatch[1]+"/"+String(dateMatch[2]).padStart(2,"0")+"/"+String(dateMatch[3]).padStart(2,"0"):null,course:venueMatch?venueMatch[1]:null,race:raceMatch?raceMatch[1]+"R "+raceMatch[2].trim():null,distance:distanceMatch?Number(distanceMatch[1].replace(/,/g,"")):null,surface:distanceMatch?distanceMatch[2]:null}};
+ const dateMatch=raw.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
+ const venueMatch=raw.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/);
+ const raceNoMatch=raw.match(/(?:\[)?(\d{1,2})レース(?:\])?/);
+ const titleMatch=raw.match(/^\s*#+\s*(.+?)\s*$/m);
+ const raceTitle=titleMatch?titleMatch[1].replace(/[*#]/g,"").trim():null;
+ const raceMatch=raceNoMatch?(raceNoMatch[1]+"R"+(raceTitle?" "+raceTitle:"")):null;
+ const distanceMatch=raw.match(/コース：\s*\**([1-9,]+)\**メートル（(芝|ダート)[・）]/);
+ const startMatch=raw.match(/発走時刻：\s*\**(\d{1,2})時(\d{2})分\**/);
+ const meetingMatch=raw.match(/(\d+回(?:札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)\d+日)/);
+ const ageMatch=raw.match(/(?:^|\n)\s*(\d歳以上?)\s*(?:\n|$)/);
+ const classMatch=raw.match(/(新馬|未勝利|\d勝クラス|オープン|G[ⅠⅡⅢ123]|Jpn[ⅠⅡⅢ123])/);
+ const sexMatch=raw.match(/(牝馬限定|牝\s*[［[]?指定[］]]?|牡・牝|[牝牡セ]限定)/);
+ const weightMatch=raw.match(/(馬齢|定量|別定|ハンデ)/);
+ return {entries,raceMeta:{date:dateMatch?dateMatch[1]+"/"+String(dateMatch[2]).padStart(2,"0")+"/"+String(dateMatch[3]).padStart(2,"0"):null,course:venueMatch?venueMatch[1]:null,race:raceMatch,distance:distanceMatch?Number(distanceMatch[1].replace(/,/g,"")):null,surface:distanceMatch?distanceMatch[2]:null,startTime:startMatch?startMatch[1].padStart(2,"0")+":"+startMatch[2]:null,meeting:meetingMatch?meetingMatch[1]:null,ageCondition:ageMatch?ageMatch[1]:null,raceClass:classMatch?classMatch[1]:null,sexCondition:sexMatch?sexMatch[1].replace(/\s+/g,""):null,weightCondition:weightMatch?weightMatch[1]:null}};
 }
 function registerEntryCard(){
  const result=entryCardRows();if(result.error){alert(result.error);return;}
  if(!confirm("読み取った"+result.entries.length+"頭で、現在の出走馬一覧を置き換えます。よろしいですか？"))return;
  const meta=result.raceMeta||{};
- if(meta.date)document.getElementById("raceDate").value=meta.date;
- if(meta.course)document.getElementById("course").value=meta.course;
- if(meta.race)document.getElementById("race").value=meta.race;
- if(meta.surface)document.getElementById("surface").value=meta.surface;
- if(meta.distance){const distance=document.getElementById("distance");if([...distance.options].some(o=>Number(o.value)===meta.distance))distance.value=String(meta.distance);}
+ applyEntryCardRaceMeta(meta);
  const next=result.entries.map(h=>{
   const past=entryCardRating(h.name);
   return {name:h.name,horseNumber:h.horseNumber,frameNumber:h.frameNumber,runningStyle:"unknown",odds:null,rating:past.rating,commonMemo:commonMemos[h.name]||"",raceMemo:"",sire:"",damsire:"",blinkers:"unknown",pastPerformanceCount:past.count,jockey:h.jockey,carriedWeight:h.carriedWeight};
@@ -1586,6 +1606,9 @@ function savePrediction(){
   id:"p"+now.getTime()+"_"+Math.random().toString(36).slice(2,8),
   savedAt:now.toISOString(),date,race,course:document.getElementById("course").value,
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
+  startTime:document.getElementById("raceStartTime").value||null,meeting:document.getElementById("raceMeeting").value||null,
+  ageCondition:document.getElementById("raceAgeCondition").value||null,raceClass:document.getElementById("raceClass").value||null,
+  sexCondition:document.getElementById("raceSexCondition").value||null,weightCondition:document.getElementById("raceWeightCondition").value||null,
   previousCourseLayout:document.getElementById("previousCourseLayout").value||null,courseLayout:document.getElementById("courseLayout").value||null,
   method:"manual-rating-softmax-v1",
   horses:horses.map(h=>({name:h.name,horseNumber:h.horseNumber||null,frameNumber:h.frameNumber||null,runningStyle:h.runningStyle||"unknown",odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
