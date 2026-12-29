@@ -799,10 +799,7 @@ function parseJraStandardResultHtml(doc){
  }
  if(!entries.length)return null;
  const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム","レース全体上り4F","レース全体上り3F"];
- const cornerArea=body.split(/コーナー通過順位/)[1]||"";
- const cornerLines=cornerArea.split(/\r?\n/).map(clean).filter(x=>/^[\d,()\-]+$/.test(x));
- const corner=cornerLines.length?cornerLines.join(" / "):"";
- entries.forEach(row=>{row[9]=corner;row[20]=String(entries.length);row[35]=last4==null?"":String(last4);row[36]=last3==null?"":String(last3);});
+ entries.forEach(row=>{row[20]=String(entries.length);row[35]=last4==null?"":String(last4);row[36]=last3==null?"":String(last3);});
  parsedJraPrintRaceLapTimes=laps.slice();parsedJraPrintRaceLast4F=last4;parsedJraPrintRaceLast3F=last3;
  return [headers.join("\t"),...entries.map(row=>row.join("\t"))].join("\n");
 }
