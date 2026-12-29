@@ -694,9 +694,12 @@ function parseJraPrintPageToTsv(raw){
  const laps=lap.split(/[-－ー]/).map(x=>x.trim()).filter(x=>/^\d+(?:\.\d+)?$/.test(x)).join(",");
  const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","調教師名","単勝人気","馬体重増減","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム"],out=[headers.join("\t")];
  const horses=t.slice(hi+1).filter(r=>/^\d+$/.test(v(r,c.p))&&v(r,c.horse)),field=horses.length;
+ // JRA印刷表では馬体重の増減が独立セルになり、見出し末尾に空セルが残る形式がある。
+ // その場合、馬体重より後ろの調教師名・人気はデータ行だけ1列右へずれる。
+ const first=horses[0]||[],tailShift=/^[+\-＋－]?\d+$/.test(v(first,c.body+1))&&/^\d+$/.test(v(first,c.trainer))&&!!v(first,c.trainer+1)?1:0;
  horses.forEach((r,i)=>{const bc=v(r,c.body),bm=bc.match(/^([\d,]+)\s*(?:\(([+\-＋－]?\d+)\)|（([+\-＋－]?\d+)）)?$/),body=bm?bm[1].replace(/,/g,""):bc;
  const change=bm?(bm[2]||bm[3]||""):(v(r,c.body+1)&&/^[+\-＋－]?\d+$/.test(v(r,c.body+1))?v(r,c.body+1):"");
- const trainer=v(r,c.trainer),pop=v(r,c.pop),carried=v(r,c.w).replace(/[▲△]/g,"");
+ const trainer=v(r,c.trainer+tailShift),pop=v(r,c.pop+tailShift),carried=v(r,c.w).replace(/[▲△]/g,"");
  out.push([v(r,c.p),v(r,c.f),v(r,c.n),v(r,c.horse).replace(/\s*ブリンカー着用\s*$/,""),v(r,c.age),carried,v(r,c.j),v(r,c.time),v(r,c.margin),v(r,c.corner),v(r,c.last),body,trainer,pop,change,d?d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0"):"",course,surface,distance,going,String(field),carried,v(r,c.j),v(r,c.time),v(r,c.last),"JRA公式印刷用ページ",weather,rn?(rn[1]||rn[2]||""):"",i===0?age:"",i===0?klass:"",i===0?sex:"",i===0?designation:"",i===0?weight:"",direction,i===0?laps:""].join("\t"));
  });
  return out.length>1?out.join("\n"):null;
