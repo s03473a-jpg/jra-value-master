@@ -785,9 +785,14 @@ function parseSingleJraPrintPageToTsv(raw){
    const prefix=joined.match(/^(?:(?:\d{1,2})|中止)\s+枠\d+\S*\s+\d{1,2}\s*/);
    const name=joined.slice(prefix?prefix[0].length:0,joined.indexOf(ageMatch[0])).replace(/ブリンカー着用/g,"").trim();
    const afterAge=joined.slice(joined.indexOf(ageMatch[0])+ageMatch[0].length);
-   const main=afterAge.match(/^\s*([\d.]+)\s+(.+?)\s+(?:(\d{1,2}:\d{2}\.\d)|(中止))(?:\s+(.*))?$/);
-   if(!main)continue;
-   const carried=main[1],jockeyAndTime=main[2],time=main[3]||"中止",tail=main[5]||"";
+   let main,carried,jockeyAndTime,time,tail="";
+   if(m[2]==="中止"){
+    main=afterAge.match(/^\\s*([\\d.]+)\\s+(.+?)\\s*$/);if(!main)continue;
+    carried=main[1];jockeyAndTime=main[2];time="中止";
+   }else{
+    main=afterAge.match(/^\\s*([\\d.]+)\\s+(.+?)\\s+(\\d{1,2}:\\d{2}\\.\\d)(?:\\s+(.*))?$/);if(!main)continue;
+    carried=main[1];jockeyAndTime=main[2];time=main[3];tail=main[4]||"";
+   }
    const jockey=jockeyAndTime.trim();
    const infoLine=block.find(x=>/^\d{1,2}\.\d\s+\d{3,4}\([+\-＋－−]?\d+\)/.test(x))||"";
    const info=infoLine.match(/^(\d{1,2}\.\d)\s+(\d{3,4})\(([+\-＋－−]?\d+)\)\s+(.+?)\s+(\d{1,2})$/);
