@@ -183,7 +183,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div style="margin-top:12px">
 
 
-<div class="small">ここにJRA公式レース結果の本文、または見出し行付きの表データを貼り付けて登録します。個別の手入力欄・CSVファイル取込はありません。内容を確認してから端末内へ保存します。</div>
+<div class="small">ここにJRA公式レース結果の本文、または見出し行付きの表データを貼り付けて登録します。個別の手入力欄・CSVファイル取込はありません。内容を確認し、下のプレビュー表の各セルをタップして修正してから端末内へ保存できます。</div>
 <label class="small" for="pastBulkText"><b>ここに貼り付け</b>（JRA公式レース結果をコピーして下の枠をタップ）</label>
 <textarea id="pastBulkText" rows="10" placeholder="この枠をタップして、コピーしたJRAレース結果を貼り付けてください"></textarea>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
@@ -793,7 +793,7 @@ async function previewJraHtmlBatch(){
   renderPastBulkEditableTable(rawDataRows);
   document.getElementById("pastBulkPreview").style.display="block";
   document.getElementById("pastBulkPreview").textContent="HTMLファイル："+files.length+"件選択\n解析成功："+(files.length-failed.length)+"件／失敗："+failed.length+"件\n馬データ読込："+pastPerformanceBulkRows.length+"件\n登録可能："+valid+"件\n重複候補："+duplicates+"件（登録対象外）\n入力エラー："+invalid.length+"件";
-  document.getElementById("pastBulkStatus").textContent="一括解析完了。登録前に表とレース共通情報を確認してください。出典の真正性はファイル内容だけでは自動確認できません。";
+  document.getElementById("pastBulkStatus").textContent="一括解析完了。登録前にプレビュー表のセルをタップして修正できます。修正内容は登録時に反映されます。出典の真正性はファイル内容だけでは自動確認できません。";
   const raceBox=document.getElementById("pastBulkRacePreview");
   raceBox.style.display="block";
   raceBox.textContent="【レース共通情報】\n"+pastPerformanceBulkRaceRecords.map(r=>r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R｜"+(r.surface||"")+(r.distance||"")+"m｜ラップ："+(r.lapTimes||[]).join(", ")+"｜"+(r.raceLast4F!=null?"4F "+r.raceLast4F:"4F未記録")+" "+(r.raceLast3F!=null?"3F "+r.raceLast3F:"3F未記録")).join("\n")+(failed.length?"\n\n【解析できなかったファイル】\n"+failed.slice(0,10).join("\n"):"");
@@ -1099,6 +1099,7 @@ function previewPastPerformanceBulk(){
 }
 }
 function overwritePastPerformanceBulk(){
+ applyPastBulkTableEdits();
  const selectedKeys=new Set(pastPerformanceBulkRaceRecords.filter(r=>!r.excluded).map(r=>r.raceKey));
  const incoming=pastPerformanceBulkRows.filter(x=>!x.errors.length&&selectedKeys.has([x.record.raceDate,x.record.course,x.record.raceNumber??"",x.record.distance??"",x.record.surface].join("|"))).map(x=>x.record);
  if(!incoming.length&&!pastPerformanceBulkRaceRecords.length){alert("上書きできるデータがありません。");return;}
@@ -1129,6 +1130,7 @@ function overwritePastPerformanceBulk(){
  renderPastPerformanceList();
 }
 function importPastPerformanceBulk(){
+ applyPastBulkTableEdits();
  const selectedKeys=new Set(pastPerformanceBulkRaceRecords.filter(r=>!r.excluded).map(r=>r.raceKey));
  const valid=pastPerformanceBulkRows.filter(x=>!x.errors.length&&!x.duplicate&&selectedKeys.has([x.record.raceDate,x.record.course,x.record.raceNumber??"",x.record.distance??"",x.record.surface].join("|")));
  const newRaceRecords=pastPerformanceBulkRaceRecords.filter(r=>!r.excluded&&!raceRecords.some(x=>x.raceKey===r.raceKey));
