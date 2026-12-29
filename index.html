@@ -701,12 +701,13 @@ function parseJraPrintPageToTsv(raw){
   parsedJraPrintRaceLapTimes=(lapLine.match(/\d{1,2}\.\d{1,2}/g)||[]).map(Number);
   const headers=["着順","枠","馬番","馬名","性齢","負担重量","騎手名","タイム","着差","コーナー通過順位","推定上り","馬体重","馬体重増減","調教師名","単勝人気","レース日","競馬場","芝ダート","距離","馬場","出走頭数","斤量","騎手","走破タイム","上がり3F","出典","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り","ラップタイム"];
   const starts=[];
-  ls.forEach((line,i)=>{const m=line.match(/^(\d{1,2})\s+枠(\d+)\S*\s+(\d{1,2})\s+(.+)$/);if(m)starts.push({i,m});});
+  ls.forEach((line,i)=>{const m=line.match(/^(\d{1,2})\s+枠(\d+)\S*\s+(\d{1,2})(?:\s+(.*))?$/);if(m)starts.push({i,m});});
   const out=[headers.join("\t")],raceDate=dateMatch?dateMatch[1]+"/"+dateMatch[2].padStart(2,"0")+"/"+dateMatch[3].padStart(2,"0"):"";
   for(let k=0;k<starts.length;k++){
    const {i,m}=starts[k],block=ls.slice(i,starts[k+1]?.i??ls.length),joined=block.join(" ");
    const ageMatch=joined.match(/(牡|牝|セ)\s*(\d+)/);if(!ageMatch)continue;
-   const name=joined.slice(joined.indexOf(m[4]),joined.indexOf(ageMatch[0])).replace(/ブリンカー着用/g,"").trim();
+   const prefix=joined.match(/^\d{1,2}\s+枠\d+\S*\s+\d{1,2}\s*/);
+   const name=joined.slice(prefix?prefix[0].length:0,joined.indexOf(ageMatch[0])).replace(/ブリンカー着用/g,"").trim();
    const afterAge=joined.slice(joined.indexOf(ageMatch[0])+ageMatch[0].length);
    const main=afterAge.match(/^\s*([\d.]+)\s+(.+?)\s+(\d{1,2}:\d{2}\.\d)(?:\s+(.*))?$/);
    if(!main)continue;
