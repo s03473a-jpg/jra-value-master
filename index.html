@@ -618,6 +618,8 @@ function previewPastPerformanceCsv(){
     if(!["札幌","函館","福島","新潟","東京","中山","中京","京都","阪神","小倉"].includes(record.course))errors.push("競馬場不正");
     if(!["芝","ダート","障害"].includes(record.surface))errors.push("芝ダート不正");
     if(!Number.isInteger(record.distance)||record.distance<1000||record.distance>5000)errors.push("距離不正");
+    if(!record.trainer)errors.push("調教師名なし");
+    if(!Number.isInteger(record.winPopularity)||record.winPopularity<1)errors.push("単勝人気なし");
     if(record.finishPosition!=null&&record.fieldSize!=null&&record.finishPosition>record.fieldSize)errors.push("着順と頭数不整合");
     return {record,errors,row:i+2};
    });
