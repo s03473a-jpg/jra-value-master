@@ -200,6 +200,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <button id="overwritePastBulkButton" type="button" class="secondary" onclick="overwritePastPerformanceBulk()" disabled>既存データを確認して更新</button>
 </div>
 <button id="showPastBulkEntryButton" type="button" class="secondary" style="display:none;margin:8px 0" onclick="showPastPerformanceBulkInput()">次のJRA結果を登録する</button>
+<div class="status"><button type="button" class="secondary" onclick="toggleClassAbilityRanking()">クラス別・実力ランキングを見る</button><div id="classAbilityRankingPanel" style="display:none"><div id="classAbilityRanking" class="small">ランキングを計算しています…</div></div></div>
 <div id="pastStorageStatus" class="status" style="margin:10px 0"><b>保存状態：</b>端末内データを確認する前です。読み込み完了までお待ちください。</div>
 <div id="pastPerformanceStatus" class="status">過去走データ：読み込み待ち</div>
 <div id="pastPerformanceEditPanel" class="status" style="display:none"></div>
@@ -1292,12 +1293,64 @@ function toggleRaceDeleteSelection(checked){document.querySelectorAll(".race-del
 function deleteSelectedPastPerformances(){const ids=new Set(Array.from(document.querySelectorAll(".past-delete-check:checked")).map(x=>x.value));if(!ids.size){alert("削除する過去走にチェックを入れてください。");return;}if(!confirm("選択した過去走 "+ids.size+"件を削除します。レース共通情報は削除されません。元に戻せません。よろしいですか？"))return;const old=pastPerformances.slice();pastPerformances=pastPerformances.filter(x=>!ids.has(String(x.id)));if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}if(editingPastPerformanceId&&ids.has(String(editingPastPerformanceId)))cancelPastPerformanceEdit();renderPastPerformanceList();}
 function deleteRaceRecord(raceKey){const r=raceRecords.find(x=>x.raceKey===raceKey);if(!r)return;if(!confirm(r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R のレース共通情報を削除しますか？馬ごとの過去走データは残ります。"))return;const old=raceRecords.slice();raceRecords=raceRecords.filter(x=>x.raceKey!==raceKey);if(!persist("jraRaceRecordsV1",raceRecords)){raceRecords=old;return;}renderPastPerformanceList();}
 function deleteSelectedRaceRecords(){const keys=new Set(Array.from(document.querySelectorAll(".race-delete-check:checked")).map(x=>x.value));if(!keys.size){alert("削除するレースにチェックを入れてください。");return;}if(!confirm("選択したレース共通情報 "+keys.size+"件を削除します。馬ごとの過去走データは削除されません。元に戻せません。よろしいですか？"))return;const old=raceRecords.slice();raceRecords=raceRecords.filter(x=>!keys.has(String(x.raceKey)));if(!persist("jraRaceRecordsV1",raceRecords)){raceRecords=old;return;}renderPastPerformanceList();}
+function normalizeRankingClass(value,ageCondition){
+ const raw=String(value||"").replace(/\s/g,"");if(!raw)return "";
+ const age=String(ageCondition||"").match(/(2|3)歳/),prefix=age?age[1]+"歳 ":"";
+ if(/新馬/.test(raw))return prefix+"新馬";
+ if(/未勝利/.test(raw))return prefix+"未勝利";
+ if(/1勝|５００万|500万/.test(raw))return "1勝クラス";
+ if(/2勝|１０００万|1000万/.test(raw))return "2勝クラス";
+ if(/3勝|１６００万|1600万/.test(raw))return "3勝クラス";
+ if(/G1|Ｇ１/.test(raw))return "G1";if(/G2|Ｇ２/.test(raw))return "G2";if(/G3|Ｇ３/.test(raw))return "G3";
+ if(/リステッド|L競走/.test(raw))return "リステッド";if(/オープン/.test(raw))return "オープン";return raw;
+}
+function rankingRaceForPerformance(p){
+ const exact=[p.raceDate,p.course,p.raceNumber??"",p.distance??"",p.surface??""].join("|");
+ return raceRecords.find(r=>r.raceKey===exact)||raceRecords.find(r=>r.raceDate===p.raceDate&&r.course===p.course&&String(r.raceNumber??"")===String(p.raceNumber??"")&&String(r.distance??"")===String(p.distance??"")&&String(r.surface??"")===String(p.surface??""))||null;
+}
+function parseRankingTime(value){
+ const m=String(value??"").trim().match(/^(?:(\d+):)?(\d{1,2})[.](\d)$/);return m?(Number(m[1]||0)*60+Number(m[2]))+Number(m[3])/10:null;
+}
+function nextRankingClass(label){
+ if(/未勝利$/.test(label))return label.replace(/未勝利$/,"1勝クラス");
+ if(label==="1勝クラス")return "2勝クラス";if(label==="2勝クラス")return "3勝クラス";if(label==="3勝クラス")return "オープン";return label;
+}
+function renderClassAbilityRanking(){
+ const host=document.getElementById("classAbilityRanking");if(!host)return;
+ if(!pastPerformances.length){host.innerHTML="過去走を登録すると、クラス別ランキングが自動で作成されます。";return;}
+ const byHorse=new Map(),groups=new Map();
+ pastPerformances.forEach(p=>{
+  if(!p.horseName)return;const race=rankingRaceForPerformance(p),klass=normalizeRankingClass(race?.raceClass,race?.ageCondition);if(!klass)return;
+  const key=klass+"｜"+(p.surface||"馬場未判定")+"｜"+(p.distance||"距離未判定")+"m";
+  if(!groups.has(key))groups.set(key,new Map());
+  const score=Number(p.finishPosition)>0&&Number(p.fieldSize)>1?Number(p.finishPosition)/Number(p.fieldSize):null;
+  const item={p,score,last3F:p.last3F!==null&&p.last3F!==""&&Number.isFinite(Number(p.last3F))?Number(p.last3F):null,time:parseRankingTime(p.raceTime)};
+  const old=groups.get(key).get(p.horseName);
+  const better=!old||(item.score!==null&&(old.score===null||item.score<old.score))||(item.score===old.score&&item.last3F!==null&&(old.last3F===null||item.last3F<old.last3F))||(item.score===old.score&&item.last3F===old.last3F&&item.time!==null&&(old.time===null||item.time<old.time));
+  if(better)groups.get(key).set(p.horseName,item);
+  if(!byHorse.has(p.horseName))byHorse.set(p.horseName,[]);byHorse.get(p.horseName).push({p,klass});
+ });
+ const current=[];byHorse.forEach((rows,name)=>{rows.sort((a,b)=>(b.p.raceDate||"").localeCompare(a.p.raceDate||""));const latest=rows[0],won=Number(latest.p.finishPosition)===1;current.push({name,latest:latest.p,current:won?nextRankingClass(latest.klass):latest.klass,won});});
+ current.sort((a,b)=>(b.latest.raceDate||"").localeCompare(a.latest.raceDate||""));
+ const currentHtml=current.map(x=>"<div class='small'>"+escapeHTML(x.name)+"：<b>"+escapeHTML(x.current)+"</b>"+(x.won?"（直近の勝利から昇級見込み）":"")+"｜"+escapeHTML(x.latest.raceDate||"")+"</div>").join("");
+ const rankingHtml=Array.from(groups.entries()).sort((a,b)=>a[0].localeCompare(b[0],"ja")).map(([label,map])=>{
+  const arr=Array.from(map.values()).sort((a,b)=>{
+   if(a.score!==null||b.score!==null){if(a.score===null)return 1;if(b.score===null)return -1;if(a.score!==b.score)return a.score-b.score;}
+   if(a.last3F!==null||b.last3F!==null){if(a.last3F===null)return 1;if(b.last3F===null)return -1;if(a.last3F!==b.last3F)return a.last3F-b.last3F;}
+   if(a.time!==null||b.time!==null){if(a.time===null)return 1;if(b.time===null)return -1;return a.time-b.time;}return 0;
+  });
+  return "<div class='status'><b>"+escapeHTML(label)+"</b><div class='small'>着順率を優先し、同程度なら上がり3F・走破タイムで比較。同じ芝/ダート・距離内の比較です。</div>"+arr.slice(0,20).map((x,i)=>"<div style='padding:6px 0;border-top:1px solid #344456'><b>"+(i+1)+"位 "+escapeHTML(x.p.horseName)+"</b>｜"+escapeHTML(x.p.raceDate||"")+"｜"+(x.p.finishPosition&&x.p.fieldSize?escapeHTML(x.p.finishPosition+"/"+x.p.fieldSize)+"着":"着順不明")+"｜タイム "+escapeHTML(x.p.raceTime||"未記録")+"｜上がり3F "+escapeHTML(x.p.last3F??"未記録")+"</div>").join("")+"</div>";
+ }).join("");
+ host.innerHTML="<div class='status'><b>現在クラス（直近の登録レースから判定）</b><div class='small'>直近レースで勝利した場合、未勝利→1勝、1勝→2勝、2勝→3勝、3勝→オープンを昇級見込みとして表示します。次走の条件で確認できるまでは見込み扱いです。</div>"+(currentHtml||"クラス判定できる馬はいません。")+"</div>"+(rankingHtml||"クラス情報が取得できる過去走がありません。");
+}
+function toggleClassAbilityRanking(){const panel=document.getElementById("classAbilityRankingPanel");if(!panel)return;panel.style.display=panel.style.display==="none"?"block":"none";renderClassAbilityRanking();}
 function renderPastPerformanceList(){
  const status=document.getElementById("pastPerformanceStatus"),list=document.getElementById("pastPerformanceList");
  if(!status||!list)return;
  status.textContent="過去走データ："+pastPerformances.length+"件（馬ごとの記録）／レース共通情報："+raceRecords.length+"件";
  const storageState=document.getElementById("pastStorageStatus");if(storageState&&appStorageReady)storageState.innerHTML="<b>保存状態：</b>"+(pastPerformances.length||raceRecords.length?"端末内ストレージから読み込み済み":"保存データは0件です。登録済みデータが見つかっていません。")+"<br><span class=\"small\">保存先：このブラウザのIndexedDB／最終読込："+new Date().toLocaleString("ja-JP")+"。別のブラウザ・端末とは共有されません。</span>";
  const raceList=document.getElementById("raceRecordsList");if(raceList)raceList.innerHTML="<div style='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0'><label><input type='checkbox' onchange='toggleRaceDeleteSelection(this.checked)'> 全選択</label><button class='secondary' onclick='deleteSelectedRaceRecords()'>選択したレースを削除</button></div>"+(raceRecords.length?raceRecords.map(r=>"<div class='status'><label><input class='race-delete-check' type='checkbox' value='"+escapeHTML(r.raceKey)+"'> <b>"+escapeHTML(r.raceDate)+" "+escapeHTML(r.course)+" "+escapeHTML(r.raceNumber||"")+"R</b></label>｜"+escapeHTML(r.distance||"")+"m<div class='small'>全体ラップ："+escapeHTML((r.lapTimes||[]).join(", "))+"｜上り4F："+escapeHTML(r.raceLast4F??"未記録")+"秒｜上り3F："+escapeHTML(r.raceLast3F??"未記録")+"秒</div><button class='secondary' onclick='deleteRaceRecord("+JSON.stringify(r.raceKey)+")'>このレースを削除</button></div>").join(""):"レース共通情報はまだ登録されていません。");
+ renderClassAbilityRanking();
  renderHorsePastSummary();
  renderPastPerformanceComparison();
  renderTreasureScout();
