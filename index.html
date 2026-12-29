@@ -1384,10 +1384,34 @@ function showHistory(){
   const top=[...p.horses].sort((a,b)=>b.probability-a.probability)[0];
   const correct=p.winner&&top? (top.name===p.winner?"｜最上位予測が的中":"｜最上位予測は不的中"):"";
   const layoutText=p.previousCourseLayout||p.courseLayout?`<br>コース使用：${escapeHTML(p.previousCourseLayout||"未確認")} → ${escapeHTML(p.courseLayout||"未確認")}`:"";
-  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}・${escapeHTML(p.surface||"種別未記録")}｜${escapeHTML(p.race)}${layoutText}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span>${p.horses.filter(h=>h.commonMemo||h.raceMemo).map(h=>`<div class="small"><b>${escapeHTML(h.name)}</b>${h.commonMemo?`<br>共通：${escapeHTML(h.commonMemo)}`:""}${h.raceMemo?`<br>今回：${escapeHTML(h.raceMemo)}`:""}</div>`).join("")}</div>`;
+  const payoutTypes=[["win","単勝"],["place","複勝"],["quinella","馬連"],["wide","ワイド"],["exacta","馬単"],["trio","三連複"],["trifecta","三連単"]];
+  const payout=p.payouts||{};
+  const payoutRows=payoutTypes.map(([key,label])=>{const v=payout[key]||{};return `<div class="grid2" style="margin:6px 0"><label class="small">${label} 購入額<input type="number" min="0" step="100" id="payout-${escapeHTML(p.id)}-${key}-stake" value="${v.stake??""}" placeholder="未入力"></label><label class="small">${label} 払戻額<input type="number" min="0" step="1" id="payout-${escapeHTML(p.id)}-${key}-return" value="${v.returned??""}" placeholder="未入力"></label></div>`;}).join("");
+  const totals=payoutTypes.reduce((a,[key])=>{const v=payout[key]||{};if(Number.isFinite(Number(v.stake))&&v.stake!==""&&Number.isFinite(Number(v.returned))&&v.returned!==""){a.stake+=Number(v.stake);a.returned+=Number(v.returned);}return a;},{stake:0,returned:0});
+  const hasPayout=Object.values(payout).some(v=>v&&((v.stake!==""&&v.stake!=null)||(v.returned!==""&&v.returned!=null)));
+  const payoutSummary=hasPayout?`記録済み分：購入 ${totals.stake.toLocaleString("ja-JP")}円／払戻 ${totals.returned.toLocaleString("ja-JP")}円／回収率 ${totals.stake>0?(totals.returned/totals.stake*100).toFixed(1)+"%":"算出不可"}`:"まだ入力されていません";
+  return `<div class="status">${escapeHTML(p.date||"日付未設定")}｜${escapeHTML(p.course)}・${escapeHTML(p.surface||"種別未記録")}｜${escapeHTML(p.race)}${layoutText}<br>${winner}${correct}<br><span class="small">登録馬：${p.horses.length}頭／保存時：${escapeHTML(new Date(p.savedAt).toLocaleString("ja-JP"))}</span>${p.horses.filter(h=>h.commonMemo||h.raceMemo).map(h=>`<div class="small"><b>${escapeHTML(h.name)}</b>${h.commonMemo?`<br>共通：${escapeHTML(h.commonMemo)}`:""}${h.raceMemo?`<br>今回：${escapeHTML(h.raceMemo)}`:""}</div>`).join("")}<details style="margin-top:10px"><summary>払戻・購入金額（任意・必要なときだけ）</summary><div class="small" style="margin:8px 0">購入額と払戻額を入力すると、入力済み券種だけで収支・回収率を計算します。未入力の券種は集計に含めません。</div>${payoutRows}<div class="small">${payoutSummary}</div><button class="secondary" onclick="savePayoutRecord('${escapeHTML(p.id)}')">払戻記録を保存</button></details></div>`;
  }).join("");
  const old=history.length?'<div class="small">以前の結果記録（予測との照合なし）</div>'+history.slice(0,10).map(x=>`<div class="status">${escapeHTML(x.date||"")}｜${escapeHTML(x.race||"レース名なし")}｜1着 ${escapeHTML(x.winner||"")}</div>`).join(""):"";
  box.innerHTML=recent+old;
+}
+function savePayoutRecord(id){
+ const p=predictions.find(x=>x.id===id);if(!p)return;
+ const types=["win","place","quinella","wide","exacta","trio","trifecta"];
+ const next={...(p.payouts||{})};
+ for(const key of types){
+  const stake=document.getElementById("payout-"+id+"-"+key+"-stake");
+  const returned=document.getElementById("payout-"+id+"-"+key+"-return");
+  if(!stake||!returned)continue;
+  const a=stake.value.trim(),b=returned.value.trim();
+  if(a===""&&b===""){delete next[key];continue;}
+  const av=a===""?null:Number(a),bv=b===""?null:Number(b);
+  if((av!==null&&(!Number.isFinite(av)||av<0))||(bv!==null&&(!Number.isFinite(bv)||bv<0))){alert("購入額・払戻額は0以上の数値で入力してください。");return;}
+  next[key]={stake:av,returned:bv,source:"manual",recordedAt:new Date().toISOString()};
+ }
+ const previous=p.payouts;p.payouts=next;
+ if(!persist("jraPredictionsV1",predictions)){p.payouts=previous;return;}
+ showHistory();
 }
 function clearHorses(){
  if(confirm("登録した出走馬を消しますか？")){horses=[];if(!persist("jraHorsesV1",horses))return;lastCalculated=false;document.getElementById("savePredictionButton").disabled=true;showHorses();document.getElementById("predictionStatus").textContent="出走馬をクリアしました。";}
@@ -1629,8 +1653,8 @@ function restoreBackup(){
  refreshPredictionSelect();showHistory();showHorses();
 }
 function exportData(){
- const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","風向","風速(m/s)","風予報対象時刻","風情報保存日時","風情報出典","予測保存日時","枠番","馬番","馬名","脚質","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式"]];
- predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.wind?.direction||"",p.wind?.speed??"",p.wind?.forecastAt||"",p.wind?.savedAt||"",p.wind?.source||"",p.savedAt,h.frameNumber||"",h.horseNumber||"",h.name,h.runningStyle||"未確認",h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+ const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","風向","風速(m/s)","風予報対象時刻","風情報保存日時","風情報出典","予測保存日時","枠番","馬番","馬名","脚質","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式","単勝購入額","単勝払戻額","複勝購入額","複勝払戻額","馬連購入額","馬連払戻額","ワイド購入額","ワイド払戻額","馬単購入額","馬単払戻額","三連複購入額","三連複払戻額","三連単購入額","三連単払戻額"]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.wind?.direction||"",p.wind?.speed??"",p.wind?.forecastAt||"",p.wind?.savedAt||"",p.wind?.source||"",p.savedAt,h.frameNumber||"",h.horseNumber||"",h.name,h.runningStyle||"未確認",h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method,...["win","place","quinella","wide","exacta","trio","trifecta"].flatMap(k=>[p.payouts?.[k]?.stake??"",p.payouts?.[k]?.returned??""])] ])));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
