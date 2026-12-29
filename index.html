@@ -253,7 +253,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </details>
 
 <script>
-// 風向・風速カード以外のトップレベルカードを初期状態で折りたたむ
+// トップレベルカードを初期状態で折りたたむ
 for (const card of [...document.querySelectorAll('body > .card')]) {
   const heading = card.querySelector(':scope > h2');
   if (!heading) continue;
@@ -270,7 +270,7 @@ for (const card of [...document.querySelectorAll('body > .card')]) {
   details.appendChild(content);
   card.replaceWith(details);
 }
-let horses=[],predictions=[],history=[],pastPerformances=[],raceRecords=[],commonMemos={},windInfo=null,windManualByRace={};
+let horses=[],predictions=[],history=[],pastPerformances=[],raceRecords=[],commonMemos={};
 let editingPastPerformanceId=null;
 
 let lastCalculated=false;
@@ -360,7 +360,7 @@ function updateCourseProfile(){
  document.getElementById("courseOfficialLink").href=fact.url;
 }
 // IndexedDBを主保存先にし、旧localStorageから初回移行する。
-const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraRaceRecordsV1","jraHorseMemosV1","jraWindInfoV1"];
+const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraRaceRecordsV1","jraHorseMemosV1"];
 const appStorageCache=new Map();
 let appStorageDb=null,appStorageReady=false,appStorageWriteQueue=Promise.resolve();
 // 保存先のキャッシュを初期化してから、画面データを読み込む。
@@ -370,9 +370,6 @@ history=loadArray("jraHistory");
 pastPerformances=loadArray("jraPastPerformancesV1");
 raceRecords=loadArray("jraRaceRecordsV1");
 commonMemos=loadObject("jraHorseMemosV1");
-windInfo=loadObject("jraWindInfoV1");
- windManualByRace=loadObject("jraWindManualByRaceV1");
- if(windInfo?.manualOverride){windInfo.raceKey=windInfo.raceKey||windRaceKey(windInfo.course);windManualByRace[windInfo.raceKey]=windInfo;persist("jraWindManualByRaceV1",windManualByRace);}
 function openAppStorageDb(){
  return new Promise((resolve,reject)=>{
   if(!window.indexedDB){reject(new Error("IndexedDBを利用できません"));return;}
@@ -401,7 +398,9 @@ function writeAppStorage(db,key,value){
 }
 async function initializeStorage(){
  appStorageDb=await openAppStorageDb();
- const migrated=[];
+  await new Promise((resolve,reject)=>{const tx=appStorageDb.transaction("appData","readwrite");const store=tx.objectStore("appData");store.delete("jraWindInfoV1");store.delete("jraWindManualByRaceV1");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+  try{localStorage.removeItem("jraWindInfoV1");localStorage.removeItem("jraWindManualByRaceV1");}catch(e){}
+  const migrated=[];
  for(const key of APP_STORAGE_KEYS){
   const stored=await readAppStorage(appStorageDb,key);
   let legacy=null;
@@ -415,7 +414,7 @@ async function initializeStorage(){
    appStorageCache.set(key,value);
    continue;
   }
-  const fallback=key==="jraHorseMemosV1"||key==="jraWindInfoV1"?{}:[];
+  const fallback=key==="jraHorseMemosV1"?{}:[];
   const value=legacy===null?fallback:legacy;
   appStorageCache.set(key,value);
   await writeAppStorage(appStorageDb,key,value);
@@ -1523,7 +1522,6 @@ function savePrediction(){
   savedAt:now.toISOString(),date,race,course:document.getElementById("course").value,
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
   previousCourseLayout:document.getElementById("previousCourseLayout").value||null,courseLayout:document.getElementById("courseLayout").value||null,
-  wind:windInfo&&windInfo.course===document.getElementById("course").value?{...windInfo}:null,
   method:"manual-rating-softmax-v1",
   horses:horses.map(h=>({name:h.name,horseNumber:h.horseNumber||null,frameNumber:h.frameNumber||null,runningStyle:h.runningStyle||"unknown",odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
   winner:null,resultAt:null
@@ -1725,7 +1723,7 @@ function downloadExtractedPdfText(){
 let pendingBackup=null;
 function exportBackup(){
  const payload={app:"JRA VALUE MASTER",version:1,exportedAt:new Date().toISOString(),data:{
-  horses,predictions,history,pastPerformances,raceRecords,commonMemos,windInfo
+  horses,predictions,history,pastPerformances,raceRecords,commonMemos
  }};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob);
@@ -1742,7 +1740,6 @@ function validateBackup(data){
  if(d.predictions.some(p=>p.horses.some(h=>!h||typeof h!=="object"||typeof h.name!=="string"||!h.name.trim())))return "予測内の馬データに不正な項目があります。";
  if(d.pastPerformances!==undefined&&(!Array.isArray(d.pastPerformances)||d.pastPerformances.some(x=>!x||typeof x!=="object"||typeof x.id!=="string"||!x.id.trim()||typeof x.horseName!=="string"||!x.horseName.trim()||!x.source||typeof x.source!=="object"||typeof x.source.name!=="string"||!x.source.name.trim())))return "過去走データに不正な項目があります。";
  if(d.raceRecords!==undefined&&(!Array.isArray(d.raceRecords)||d.raceRecords.some(x=>!x||typeof x!=="object"||typeof x.raceKey!=="string"||!x.raceKey.trim()||!Array.isArray(x.lapTimes))))return "レース共通情報に不正な項目があります。";
- if(d.windInfo!==undefined&&(!d.windInfo||typeof d.windInfo!=="object"||Array.isArray(d.windInfo)))return "風情報に不正な項目があります。";
   if(d.history.some(x=>!x||typeof x!=="object"))return "過去の結果データに不正な項目があります。";
  return "";
 }
@@ -1758,12 +1755,11 @@ document.getElementById("backupFile").addEventListener("change",async e=>{
   pendingBackup=parsed;
   const d=parsed.data;
   const pastCount=Array.isArray(d.pastPerformances)?d.pastPerformances.length:0;
-  const windCount=d.windInfo?1:0;
   const predictionIds=d.predictions.map(x=>x.id);
   const pastIds=(d.pastPerformances||[]).map(x=>x.id);
   const duplicatePred=predictionIds.length-new Set(predictionIds).size;
   const duplicatePast=pastIds.length-new Set(pastIds).size;
-  document.getElementById("backupStatus").textContent="確認OK：予測 "+d.predictions.length+"件／過去結果 "+d.history.length+"件／過去走 "+pastCount+"件／共通メモ "+Object.keys(d.commonMemos).length+"件／風情報 "+windCount+"件。バックアップ内の重複ID：予測 "+duplicatePred+"件・過去走 "+duplicatePast+"件（復元時はIDで統合）。既存データは原則保持します。";
+  document.getElementById("backupStatus").textContent="確認OK：予測 "+d.predictions.length+"件／過去結果 "+d.history.length+"件／過去走 "+pastCount+"件／共通メモ "+Object.keys(d.commonMemos).length+"件。バックアップ内の重複ID：予測 "+duplicatePred+"件・過去走 "+duplicatePast+"件（復元時はIDで統合）。既存データは原則保持します。";
   document.getElementById("restoreBackupButton").disabled=false;
  }catch(err){document.getElementById("backupStatus").textContent="ファイルを読み取れません。JSON形式のバックアップを選択してください。";}
 });
@@ -1771,7 +1767,7 @@ function restoreBackup(){
  if(!pendingBackup||validateBackup(pendingBackup)){alert("有効なバックアップファイルを選択してください。");return;}
  if(!confirm("バックアップ内の記録を現在のデータに統合します。予測・過去走はID重複を除いて追加し、同じ馬のメモと風情報は現在端末の内容を優先します。続けますか？"))return;
  const incoming=pendingBackup.data;
- const oldHorses=horses,oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldRaces=raceRecords,oldMemos=commonMemos,oldWind=windInfo;
+ const oldHorses=horses,oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldRaces=raceRecords,oldMemos=commonMemos;
  const mergedHorses=[...horses];
  const knownHorseNames=new Set(mergedHorses.map(h=>String(h.name||"").trim()));
  (incoming.horses||[]).forEach(h=>{const n=String(h.name||"").trim();if(n&&!knownHorseNames.has(n)){mergedHorses.push(h);knownHorseNames.add(n);}});
@@ -1789,7 +1785,6 @@ function restoreBackup(){
  const knownRaceKeys=new Set(mergedRaces.map(x=>x.raceKey));
  (incoming.raceRecords||[]).forEach(x=>{if(!knownRaceKeys.has(x.raceKey)){mergedRaces.push(x);knownRaceKeys.add(x.raceKey);}});
  const mergedMemos={...incoming.commonMemos,...commonMemos};
- const mergedWind=windInfo||incoming.windInfo||null;
  if(!persist("jraHorsesV1",mergedHorses)){return;}
  if(!persist("jraPredictionsV1",mergedPred)){persist("jraHorsesV1",oldHorses);return;}
  if(!persist("jraHistory",mergedHist)){
@@ -1804,9 +1799,7 @@ function restoreBackup(){
  if(!persist("jraHorseMemosV1",mergedMemos)){
   persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraRaceRecordsV1",oldRaces);return;
  }
- if(!persist("jraWindInfoV1",mergedWind)){persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraRaceRecordsV1",oldRaces);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
-  horses=mergedHorses;predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;raceRecords=mergedRaces;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
-  renderWindStatus();
+  horses=mergedHorses;predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;raceRecords=mergedRaces;commonMemos=mergedMemos;pendingBackup=null;
   renderPastPerformanceList();
  document.getElementById("backupFile").value="";
  document.getElementById("restoreBackupButton").disabled=true;
@@ -1814,8 +1807,8 @@ function restoreBackup(){
  refreshPredictionSelect();showHistory();showHorses();
 }
 function exportData(){
- const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","風向","風速(m/s)","風予報対象時刻","風情報保存日時","風情報出典","予測保存日時","枠番","馬番","馬名","脚質","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式",]];
- predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.wind?.direction||"",p.wind?.speed??"",p.wind?.forecastAt||"",p.wind?.savedAt||"",p.wind?.source||"",p.savedAt,h.frameNumber||"",h.horseNumber||"",h.name,h.runningStyle||"未確認",h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
+  const rows=[["開催日","競馬場","コース種別","レース","距離(m)","馬場状態","前回コース","今回コース","予測保存日時","枠番","馬番","馬名","脚質","単勝オッズ","手入力評価","推定勝率","期待値","共通メモ","今回のレースメモ","父","母父","今回のブリンカー","1着馬","結果","計算方式",]];
+ predictions.forEach(p=>p.horses.forEach(h=>rows.push([p.date,p.course,p.surface||"未記録",p.race,p.distance||"",p.going,p.previousCourseLayout||"",p.courseLayout||"",p.savedAt,h.frameNumber||"",h.horseNumber||"",h.name,h.runningStyle||"未確認",h.odds,h.rating,(h.probability*100).toFixed(3)+"%",h.ev.toFixed(4),h.commonMemo||"",h.raceMemo||"",h.sire||"",h.damsire||"",h.blinkers||"unknown",p.winner||"",p.winner?(p.winner===h.name?"的中":"不的中"):"未入力",p.method])));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
@@ -1836,93 +1829,6 @@ function exportPastPerformancesCSV(){
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_past_performances.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-const windCourseCoordinates={"札幌":[43.07858,141.32525],"函館":[41.78412,140.77609],"福島":[37.76601,140.47998],"新潟":[37.94972,139.18358],"東京":[35.66554,139.48636],"中山":[35.72602,139.96297],"中京":[35.06649,136.99223],"京都":[34.90716,135.72458],"阪神":[34.77915,135.36118],"小倉":[33.84298,130.87283]};
-let windRefreshTimer=null,windManualDraft=false,windFetchInProgress=false;
-function updateWindSourceLink(){const l=document.getElementById("windSourceLink");l.href="https://open-meteo.com/";l.textContent="Open-Meteo（データ提供元・利用条件）";}
-function renderWindStatus(){const b=document.getElementById("windStatus");if(!windInfo||!windInfo.direction||windInfo.speed===null||windInfo.speed===undefined){b.textContent="風情報は未登録です。";return;}const manual=!!windInfo.manualOverride;b.textContent=windInfo.course+"｜"+windInfo.direction+"・"+Number(windInfo.speed).toFixed(1)+" m/s｜対象："+(windInfo.forecastAt||"時刻未設定")+"｜取得・保存："+new Date(windInfo.savedAt||windInfo.retrievedAt).toLocaleString("ja-JP")+"｜出典："+(windInfo.source||"不明")+(manual?"｜手入力優先中":"")+(windInfo.retrievedAt?"｜取得日時："+new Date(windInfo.retrievedAt).toLocaleString("ja-JP"):"");}
-function compassFromDegrees(deg){const dirs=["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];return dirs[Math.round(Number(deg)/22.5)%16];}
-function localTokyoHour(){const x=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Tokyo",hour12:false});return x.replace(" ","T").slice(0,13)+":00";}
-function syncWindTargetDateFromRaceInfo(){
- const raceIso=normalizeRaceDate(document.getElementById("raceDate").value);
- if(!raceIso)return false;
- const field=document.getElementById("windForecastAt"),current=field.value;
- const time=current&&current.includes("T")?current.slice(11,16):"12:00";
- const next=raceIso+"T"+time;
- if(field.value!==next)field.value=next;
- return true;
-}
-function windTargetDate(){
- syncWindTargetDateFromRaceInfo();
- const raw=document.getElementById("windForecastAt").value;
- if(raw){
-  const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/);
-  if(!m)throw new Error("レース情報の開催日と予報対象時刻を確認してください");
-  return {iso:m[1]+"-"+m[2]+"-"+m[3]+"T"+m[4]+":"+m[5],ms:Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4]),Number(m[5]))};
- }
- const tokyo=localTokyoHour();
- return {iso:tokyo,ms:Date.parse(tokyo+":00+09:00")};
-}
-function windRaceKey(course=document.getElementById("course").value){
- const date=normalizeRaceDate(document.getElementById("raceDate").value)||"日付未設定";
- return course+"|"+date;
-}
-function handleRaceWindContextChange(){
- syncWindTargetDateFromRaceInfo();
- if(windManualDraft){document.getElementById("windStatus").textContent="手入力欄を編集中です。保存するか、予報に切り替えてください。";return;}
- const key=windRaceKey();
- if(windInfo?.manualOverride)windManualByRace[windInfo.raceKey||windRaceKey(windInfo.course)]=windInfo;
- const saved=windManualByRace[key];
- if(saved){
-  windInfo=saved;persist("jraWindInfoV1",windInfo);
-  document.getElementById("windDirection").value=saved.direction||"";
-  document.getElementById("windSpeed").value=saved.speed??"";
-  document.getElementById("windForecastAt").value=saved.forecastAt||document.getElementById("windForecastAt").value;
-  renderWindStatus();return;
- }
- fetchWindForecast(true);
-}
-async function fetchWindForecast(force=false){
- const course=document.getElementById("course").value;
- if(windFetchInProgress)return;
- if(windManualDraft&&!force){document.getElementById("windStatus").textContent="手入力欄を編集中です。保存するか、予報に切り替えてください。";return;}
- const coords=windCourseCoordinates[course];
- if(!coords){document.getElementById("windStatus").textContent="競馬場を選択してください。";return;}
- let target;
- try{target=windTargetDate();}catch(e){document.getElementById("windStatus").textContent=e.message;return;}
- const raceKey=windRaceKey(course);
- if(windInfo?.manualOverride&&!force&&windInfo.raceKey===raceKey){document.getElementById("windStatus").textContent="このレースは手入力した風情報を優先中です。";return;}
- windFetchInProgress=true;
- const status=document.getElementById("windStatus");
- status.textContent=course+"競馬場付近の"+target.iso+"の時間別予報を取得中…";
- try{
-  const params=new URLSearchParams({latitude:String(coords[0]),longitude:String(coords[1]),hourly:"wind_speed_10m,wind_direction_10m",forecast_days:"7",timezone:"Asia/Tokyo",wind_speed_unit:"ms"});
-  const response=await fetch("https://api.open-meteo.com/v1/forecast?"+params.toString(),{cache:"no-store"});
-  if(!response.ok)throw new Error("天気予報サービス応答："+response.status);
-  const data=await response.json(),times=data.hourly?.time,speeds=data.hourly?.wind_speed_10m,directions=data.hourly?.wind_direction_10m;
-  if(!Array.isArray(times)||!Array.isArray(speeds)||!Array.isArray(directions)||!times.length)throw new Error("予報データが空、または形式が異なります");
-  let idx=-1,best=Infinity;
-  times.forEach((t,i)=>{
-   const ms=Date.parse(t+":00+09:00"),delta=Math.abs(ms-target.ms);
-   if(Number.isFinite(ms)&&delta<best&&Number.isFinite(Number(speeds[i]))&&Number.isFinite(Number(directions[i]))){best=delta;idx=i;}
-  });
-  if(idx<0||best>90*60*1000)throw new Error("指定日時に近い時間別予報がありません。予報対象日時を確認してください（取得可能期間は原則7日先まで）。");
-  if(document.getElementById("course").value!==course)throw new Error("競馬場が変更されたため、取得結果を破棄しました。");
-  if(windInfo?.manualOverride&&!force)throw new Error("取得中に手入力優先へ切り替わったため、保存しませんでした。");
-  const now=new Date().toISOString(),speed=Number(speeds[idx]),direction=speed<0.3?"静穏":compassFromDegrees(directions[idx]);
-  const n={course,raceKey,direction,speed:Number(speed.toFixed(1)),directionDegrees:Number(directions[idx]),forecastAt:times[idx]+":00",savedAt:now,retrievedAt:now,source:"Open-Meteo（時間別予報）",sourceUrl:"https://open-meteo.com/",latitude:coords[0],longitude:coords[1],manualOverride:false};
-  if(!persist("jraWindInfoV1",n))throw new Error("端末への保存に失敗しました");
-  windInfo=n;windManualDraft=false;
-  document.getElementById("windDirection").value=n.direction;
-  document.getElementById("windSpeed").value=n.speed;
-  document.getElementById("windForecastAt").value=n.forecastAt;
-  renderWindStatus();
- }catch(e){
-  status.textContent="風予報を更新できませんでした："+String(e.message||e)+"。以前の保存データは変更していません。";
- }finally{windFetchInProgress=false;}
-}
-function switchWindToAuto(){windManualDraft=false;fetchWindForecast(true);}
-function configureWindAutoRefresh(){if(windRefreshTimer!==null){clearInterval(windRefreshTimer);windRefreshTimer=null;}const minutes=Number(document.getElementById("windRefreshMinutes").value)||0;if(minutes>0)windRefreshTimer=setInterval(()=>fetchWindForecast(false),minutes*60*1000);}
-function applyWindInfo(){const d=document.getElementById("windDirection").value,t=document.getElementById("windSpeed").value,v=Number(t);if(!d||t===""||!Number.isFinite(v)||v<0||v>60){alert("風向と0〜60m/sの風速を入力してください。");return;}const course=document.getElementById("course").value,raceKey=windRaceKey(course);const n={course,raceKey,direction:d,speed:v,forecastAt:document.getElementById("windForecastAt").value||null,savedAt:new Date().toISOString(),source:"手入力",manualOverride:true};windManualByRace[raceKey]=n;if(!persist("jraWindManualByRaceV1",windManualByRace)||!persist("jraWindInfoV1",n))return;windInfo=n;windManualDraft=false;renderWindStatus();}
 function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -1950,7 +1856,6 @@ function formatRaceDate(value){
 const raceDateInput=document.getElementById("raceDate");
 raceDateInput.value=formatRaceDate(new Date().toLocaleDateString("sv-SE"));
 raceDateInput.addEventListener("input",()=>{
- syncWindTargetDateFromRaceInfo();
  const digits=raceDateInput.value.replace(/[^0-9]/g,"");
  if(/^[0-9]{8}$/.test(digits)&&!raceDateInput.value.includes("/")&&!raceDateInput.value.includes("-")&&!raceDateInput.value.includes(".")){
   raceDateInput.value=digits.slice(0,4)+"/"+digits.slice(4,6)+"/"+digits.slice(6,8);
@@ -1999,13 +1904,7 @@ function updateOfficialSourceStatus(){
 }
 document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
 document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
-document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();renderTreasureScout();handleRaceWindContextChange();});
-document.getElementById("windDirection").addEventListener("change",()=>{windManualDraft=true;});
-document.getElementById("windSpeed").addEventListener("input",()=>{windManualDraft=true;});
-
-document.getElementById("windRefreshMinutes").addEventListener("change",configureWindAutoRefresh);
-document.getElementById("raceDate").addEventListener("change",()=>{const iso=normalizeRaceDate(raceDateInput.value);if(iso)raceDateInput.value=iso.replace(/-/g,"/");handleRaceWindContextChange();});
-document.getElementById("windForecastAt").addEventListener("change",()=>{if(!windInfo?.manualOverride&&!windManualDraft)fetchWindForecast(false);});
+document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();renderTreasureScout();});
 document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();renderTreasureScout();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("courseLayout").addEventListener("change",updateCourseChangeStatus);
@@ -2029,18 +1928,10 @@ initializeStorage().then(()=>{
  pastPerformances=loadArray("jraPastPerformancesV1");
  raceRecords=loadArray("jraRaceRecordsV1");
  commonMemos=loadObject("jraHorseMemosV1");
- windInfo=loadObject("jraWindInfoV1");
- if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
  storageNotice.textContent="端末内データ：読み込み完了（IndexedDB）";
  const pastStorageState=document.getElementById("pastStorageStatus");if(pastStorageState)pastStorageState.innerHTML="<b>保存状態：</b>端末内データの読み込み完了<br><span class=\"small\">保存先：このブラウザのIndexedDB。過去走 "+pastPerformances.length+"件／レース共通情報 "+raceRecords.length+"件。別のブラウザ・端末とは共有されません。</span>";
  document.body.style.pointerEvents="auto";
  updateCourseProfile();
-updateWindSourceLink();
-syncWindTargetDateFromRaceInfo();
-const activeWind=windManualByRace[windRaceKey()]||null;if(activeWind){windInfo=activeWind;persist("jraWindInfoV1",windInfo);}if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||document.getElementById("windForecastAt").value;}
-renderWindStatus();
-configureWindAutoRefresh();
-if(!activeWind)fetchWindForecast(true);
 updateCourseChangeStatus();
 updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
@@ -2055,11 +1946,6 @@ showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList()
  storageNotice.textContent="IndexedDBを利用できません。既存のlocalStorageデータで動作しています。大容量データの保存には対応できない場合があります。";
  document.body.style.pointerEvents="auto";
  updateCourseProfile();
-updateWindSourceLink();
-if(windInfo&&windInfo.course===document.getElementById("course").value){document.getElementById("windDirection").value=windInfo.direction||"";document.getElementById("windSpeed").value=windInfo.speed??"";document.getElementById("windForecastAt").value=windInfo.forecastAt||"";}
-renderWindStatus();
-configureWindAutoRefresh();
-if(!windInfo||!windInfo.manualOverride)fetchWindForecast(false);
 updateCourseChangeStatus();
 updateOfficialSourceStatus();
 showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList();
