@@ -1387,7 +1387,7 @@ function restoreBackup(){
  if(!persist("jraHorseMemosV1",mergedMemos)){
   persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraRaceRecordsV1",oldRaces);return;
  }
- if(!persist("jraWindInfoV1",mergedWind){persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraRaceRecordsV1",oldRaces);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
+ if(!persist("jraWindInfoV1",mergedWind)){persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraRaceRecordsV1",oldRaces);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
   horses=mergedHorses;predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;raceRecords=mergedRaces;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
   renderWindStatus();
   renderPastPerformanceList();
