@@ -613,6 +613,7 @@ function previewPastPerformanceCsv(){
     const errors=[];
     if(!record.horseName)errors.push("馬名なし");
   if(!get(row,"調教師"))errors.push("調教師名なし");
+  if(!get(row,"単勝人気"))errors.push("単勝人気なし");
     if(!record.raceDate)errors.push("日付不正");
     if(!["札幌","函館","福島","新潟","東京","中山","中京","京都","阪神","小倉"].includes(record.course))errors.push("競馬場不正");
     if(!["芝","ダート","障害"].includes(record.surface))errors.push("芝ダート不正");
@@ -676,7 +677,7 @@ function renderPastBulkEditableTable(rows){
  pastPerformanceBulkHeaders.forEach(h=>{const th=document.createElement("th");th.textContent=h;headRow.appendChild(th);});
  thead.appendChild(headRow);table.appendChild(thead);
  const tbody=document.createElement("tbody");
- const errorColumns={"馬名":["馬名"],"調教師名なし":["調教師名","調教師"],"日付不正":["レース日"],"競馬場不正":["競馬場"],"芝ダート不正":["芝ダート"],"距離不正":["距離"],"着順と頭数不整合":["着順","出走頭数"]};
+ const errorColumns={"馬名":["馬名"],"調教師名なし":["調教師名","調教師"],"単勝人気なし":["単勝人気"],"日付不正":["レース日"],"競馬場不正":["競馬場"],"芝ダート不正":["芝ダート"],"距離不正":["距離"],"着順と頭数不整合":["着順","出走頭数"]};
  rows.forEach((row,index)=>{
   const tr=document.createElement("tr");tr.dataset.rowIndex=String(index);
   const validation=pastPerformanceBulkRows[index],errors=validation?.errors||[];
@@ -1043,7 +1044,7 @@ function previewPastPerformanceBulk(){
  const headers=rows[0].map((h,i)=>String(h||"").replace(/^\uFEFF/,"").trim()),aliases={"枠番":["枠"],"斤量":["負担重量"],"騎手":["騎手名"],"走破タイム":["タイム"],"上がり3F":["推定上り","推定上がり"],"調教師":["調教師名"]};
  pastPerformanceBulkHeaders=headers;
  const get=(row,name)=>{for(const key of [name,...(aliases[name]||[])]){const i=headers.indexOf(key);if(i>=0)return String(row[i]||"").trim();}return "";};
- const required=["馬名","レース日","競馬場","芝ダート","距離","調教師"];
+ const required=["馬名","レース日","競馬場","芝ダート","距離","調教師","単勝人気"];
  const missing=required.filter(x=>!headers.includes(x));
  if(missing.length){status.textContent="必須列がありません："+missing.join("・")+"。見出し行を確認してください。";preview.style.display="none";return;}
  const lapIndex=headers.indexOf("ラップタイム");
