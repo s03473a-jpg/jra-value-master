@@ -686,7 +686,7 @@ function parseJraPrintPageToTsv(raw){
  if(!candidates.length)return null;
  let t=candidates[0].rows,hi=candidates[0].head;
  const h=t[hi].map(canon),ix=(names,fb)=>{for(const n of names){const k=h.indexOf(n);if(k>=0)return k;}return fb;};
- const c={p:ix(["着順"],0),f:ix(["枠","枠番"],1),n:ix(["馬番"],2),horse:ix(["馬名"],3),age:ix(["性齢"],4),w:ix(["負担重量","斤量"],5),j:ix(["騎手名","騎手"],6),time:ix(["タイム","走破タイム"],7),margin:ix(["着差"],8),corner:ix(["コーナー通過順位","コーナー"],9),last:ix(["推定上り","推定上がり","推定上り3F","推定上がり3F","上り3F","上がり3F"],10),body:ix(["馬体重"],11),trainer:ix(["調教師名","調教師"],12),pop:ix(["単勝人気"],13)};
+ const c={p:ix(["着順"],0),f:ix(["枠","枠番"],1),n:ix(["馬番"],2),horse:ix(["馬名"],3),age:ix(["性齢"],4),w:ix(["負担重量","斤量"],5),j:ix(["騎手名","騎手"],6),time:ix(["タイム","走破タイム"],7),margin:ix(["着差"],8),corner:9,last:10,body:11,trainer:12,pop:13};
  const v=(r,i)=>i>=0&&i<r.length?clean(r[i]):"",all=lines.join("\n");
  const d=all.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/),course=(all.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/)||[])[1]||"";
  const rn=all.match(/(?:^|\s)(\d{1,2})R(?:\s|$)|(?:^|\s)(\d{1,2})レース/),cl=lines.find(x=>/(?:芝|ダート).*\d{3,4}\s*m|\d{3,4}\s*m.*(?:芝|ダート)/i.test(x))||"";
