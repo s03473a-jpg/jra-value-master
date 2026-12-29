@@ -802,8 +802,7 @@ function parseJraStandardResultHtml(doc){
  const cornerArea=body.split(/コーナー通過順位/)[1]||"";
  const cornerLines=cornerArea.split(/\r?\n/).map(clean).filter(x=>/^[\d,()\-]+$/.test(x));
  const corner=cornerLines.length?cornerLines.join(" / "):"";
- entries.forEach(row=>row[9]=corner);
- entries.forEach(row=>{row[35]=last4==null?"":String(last4);row[36]=last3==null?"":String(last3);});
+ entries.forEach(row=>{row[9]=corner;row[20]=String(entries.length);row[35]=last4==null?"":String(last4);row[36]=last3==null?"":String(last3);});
  parsedJraPrintRaceLapTimes=laps.slice();parsedJraPrintRaceLast4F=last4;parsedJraPrintRaceLast3F=last3;
  return [headers.join("\t"),...entries.map(row=>row.join("\t"))].join("\n");
 }
