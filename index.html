@@ -690,7 +690,7 @@ function parseJraPrintPageToTsv(raw){
  const out=[headers.join("\t")],data=tables.slice(hi+1),horseRows=data.filter(r=>/^\d+$/.test(v(r,c.p))&&v(r,c.horse)),field=horseRows.length;
  for(const r of horseRows){
   const extra=r.length>=15,body=v(r,c.b),change=extra?v(r,c.b+1):"",trainer=extra?v(r,c.b+2):v(r,c.b+1),pop=extra?v(r,c.b+3):v(r,c.b+2);
-  const row=[v(r,c.horse),d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l),v(r,c.co),"","JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainer,pop,weather,rn[1]||rn[2]||""];
+  const row=[v(r,c.horse),d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l),v(r,c.co),laps,"JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainer,pop,weather,rn[1]||rn[2]||""];
   out.push(row.join("\t"));
  }
  return out.length>1?out.join("\n"):null;
@@ -1305,7 +1305,7 @@ function downloadExtractedPdfText(){
 let pendingBackup=null;
 function exportBackup(){
  const payload={app:"JRA VALUE MASTER",version:1,exportedAt:new Date().toISOString(),data:{
-  horses,predictions,history,pastPerformances,commonMemos,windInfo
+  horses,predictions,history,pastPerformances,raceRecords,commonMemos,windInfo
  }};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob);
@@ -1321,6 +1321,7 @@ function validateBackup(data){
  if(d.predictions.some(p=>!p||typeof p!=="object"||typeof p.id!=="string"||!p.id.trim()||!Array.isArray(p.horses)))return "予測データに不正な項目があります。";
  if(d.predictions.some(p=>p.horses.some(h=>!h||typeof h!=="object"||typeof h.name!=="string"||!h.name.trim())))return "予測内の馬データに不正な項目があります。";
  if(d.pastPerformances!==undefined&&(!Array.isArray(d.pastPerformances)||d.pastPerformances.some(x=>!x||typeof x!=="object"||typeof x.id!=="string"||!x.id.trim()||typeof x.horseName!=="string"||!x.horseName.trim()||!x.source||typeof x.source!=="object"||typeof x.source.name!=="string"||!x.source.name.trim())))return "過去走データに不正な項目があります。";
+ if(d.raceRecords!==undefined&&(!Array.isArray(d.raceRecords)||d.raceRecords.some(x=>!x||typeof x!=="object"||typeof x.raceKey!=="string"||!x.raceKey.trim()||!Array.isArray(x.lapTimes))))return "レース共通情報に不正な項目があります。";
  if(d.windInfo!==undefined&&(!d.windInfo||typeof d.windInfo!=="object"||Array.isArray(d.windInfo)))return "風情報に不正な項目があります。";
   if(d.history.some(x=>!x||typeof x!=="object"))return "過去の結果データに不正な項目があります。";
  return "";
@@ -1350,7 +1351,7 @@ function restoreBackup(){
  if(!pendingBackup||validateBackup(pendingBackup)){alert("有効なバックアップファイルを選択してください。");return;}
  if(!confirm("バックアップ内の記録を現在のデータに統合します。予測・過去走はID重複を除いて追加し、同じ馬のメモと風情報は現在端末の内容を優先します。続けますか？"))return;
  const incoming=pendingBackup.data;
- const oldHorses=horses,oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldMemos=commonMemos,oldWind=windInfo;
+ const oldHorses=horses,oldPred=predictions,oldHist=history,oldPast=pastPerformances,oldRaces=raceRecords,oldMemos=commonMemos,oldWind=windInfo;
  const mergedHorses=[...horses];
  const knownHorseNames=new Set(mergedHorses.map(h=>String(h.name||"").trim()));
  (incoming.horses||[]).forEach(h=>{const n=String(h.name||"").trim();if(n&&!knownHorseNames.has(n)){mergedHorses.push(h);knownHorseNames.add(n);}});
@@ -1364,6 +1365,9 @@ function restoreBackup(){
  const knownPast=new Set(mergedPast.map(x=>x.id));
  (incoming.pastPerformances||[]).forEach(x=>{if(!knownPast.has(x.id)){mergedPast.push(x);knownPast.add(x.id);}});
  // 同名メモ・風情報は現在端末の値を優先し、空の場合のみバックアップから補完する
+ const mergedRaces=[...raceRecords];
+ const knownRaceKeys=new Set(mergedRaces.map(x=>x.raceKey));
+ (incoming.raceRecords||[]).forEach(x=>{if(!knownRaceKeys.has(x.raceKey)){mergedRaces.push(x);knownRaceKeys.add(x.raceKey);}});
  const mergedMemos={...incoming.commonMemos,...commonMemos};
  const mergedWind=windInfo||incoming.windInfo||null;
  if(!persist("jraHorsesV1",mergedHorses)){return;}
@@ -1374,11 +1378,14 @@ function restoreBackup(){
  if(!persist("jraPastPerformancesV1",mergedPast)){
   persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);return;
  }
+ if(!persist("jraRaceRecordsV1",mergedRaces)){
+  persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);return;
+ }
  if(!persist("jraHorseMemosV1",mergedMemos)){
   persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);return;
  }
- if(!persist("jraWindInfoV1",mergedWind)){persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
-  horses=mergedHorses;predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
+ if(!persist("jraWindInfoV1",mergedWind)){persist("jraHorsesV1",oldHorses);persist("jraPredictionsV1",oldPred);persist("jraHistory",oldHist);persist("jraPastPerformancesV1",oldPast);persist("jraRaceRecordsV1",oldRaces);persist("jraHorseMemosV1",oldMemos);persist("jraWindInfoV1",oldWind);return;}
+  horses=mergedHorses;predictions=mergedPred;history=mergedHist;pastPerformances=mergedPast;raceRecords=mergedRaces;commonMemos=mergedMemos;windInfo=mergedWind;pendingBackup=null;
   renderWindStatus();
   renderPastPerformanceList();
  document.getElementById("backupFile").value="";
@@ -1394,9 +1401,9 @@ function exportData(){
  const a=document.createElement("a");a.href=url;a.download="jra_predictions.csv";a.click();URL.revokeObjectURL(url);
 }
 function exportPastPerformancesCSV(){
- const headers=["馬名","レース日","競馬場","芝・ダート","距離(m)","馬場状態","使用コース","着順","出走頭数","枠番","馬番","斤量(kg)","騎手","走破タイム","公式上がり3F(秒)","コーナー通過順位","レースラップ(秒)","出典","資料URL","記録日時","出典取得日時","資料掲載・更新日","出典側識別番号","JRA公式照合状況","JRA公式照合日時","JRA公式照合メモ"];
+ const headers=["馬名","レース日","競馬場","芝・ダート","距離(m)","馬場状態","使用コース","着順","出走頭数","枠番","馬番","斤量(kg)","騎手","走破タイム","公式上がり3F(秒)","コーナー通過順位","出典","資料URL","記録日時","出典取得日時","資料掲載・更新日","出典側識別番号","JRA公式照合状況","JRA公式照合日時","JRA公式照合メモ"];
  const rows=[headers];
- pastPerformances.forEach(p=>rows.push([p.horseName,p.raceDate,p.course,p.surface,p.distance,p.going,p.courseLayout,p.finishPosition,p.fieldSize,p.frameNumber,p.horseNumber,p.carriedWeight,p.jockey,p.raceTime,p.last3F,p.cornerOrder,Array.isArray(p.lapTimes)?p.lapTimes.join(","):"",p.source?.name,p.source?.url,p.recordedAt,p.source?.retrievedAt,p.source?.publishedAt,p.source?.sourceRecordId,p.officialCheck?.status||"未照合",p.officialCheck?.checkedAt||"",p.officialCheck?.note||""]));
+ pastPerformances.forEach(p=>rows.push([p.horseName,p.raceDate,p.course,p.surface,p.distance,p.going,p.courseLayout,p.finishPosition,p.fieldSize,p.frameNumber,p.horseNumber,p.carriedWeight,p.jockey,p.raceTime,p.last3F,p.cornerOrder,p.source?.name,p.source?.url,p.recordedAt,p.source?.retrievedAt,p.source?.publishedAt,p.source?.sourceRecordId,p.officialCheck?.status||"未照合",p.officialCheck?.checkedAt||"",p.officialCheck?.note||""]));
  const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="jra_past_performances.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
