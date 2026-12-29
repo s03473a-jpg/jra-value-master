@@ -717,6 +717,7 @@ function parseJraPrintPageToTsv(raw){
    const cornerLines=block.filter(x=>/^\d{1,2}\s+\d{1,2}$/.test(x));
    const corner=cornerLines.length?cornerLines[0].replace(/\s+/g,"-"):"";
    let margin=tail.trim();
+   if(cornerLines.length)margin=margin.split(cornerLines[0])[0].trim();
    if(infoLine)margin=margin.replace(infoLine,"").trim();
    const marginToken=(margin.match(/^(アタマ|ハナ|クビ|大差|[０-９\d／/ １-９]+)$/)||[])[0]||margin;
    const body=info?info[2]:"",change=info?info[3]:"",trainer=info?info[4]:"",pop=info?info[5]:"",last=info?info[1]:"";
