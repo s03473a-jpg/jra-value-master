@@ -1421,7 +1421,7 @@ function previewEntryCard(){
  const result=entryCardRows();
  if(result.error){if(status)status.textContent="読み取りできませんでした："+result.error;if(preview){preview.style.display="block";preview.textContent="貼り付け文字数："+raw.length+"文字";}if(button)button.disabled=true;return;}
  const rows=result.entries.map(h=>h.frameNumber+"枠 "+h.horseNumber+"番 "+h.name+"／"+(h.sexAge||"性齢不明")+"／"+(h.carriedWeight??"斤量不明")+"kg／"+(h.jockey||"騎手不明")).join("\n");
- if(status)status.textContent=result.entries.length+"頭を読み取りました。枠番・馬番・馬名を確認して登録してください。";
+ if(status)status.textContent=result.entries.length+"頭を読み取りました。6項目（枠番・馬番・馬名・性齢・負担重量・騎手）を確認して登録してください。";
  if(preview){preview.style.display="block";preview.textContent=rows;}
  if(button)button.disabled=false;
 }
