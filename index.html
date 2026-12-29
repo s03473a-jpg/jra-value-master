@@ -936,7 +936,15 @@ async function extractJraPdf(){
   const pdfjs=await loadPdfJs();
   pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const bytes=await selectedJraPdf.arrayBuffer();
-  const pdf=await pdfjs.getDocument({data:bytes}).promise;
+  const pdf=await pdfjs.getDocument({
+   data:bytes,
+   // 日本語PDF向けのCMap・標準フォント・WASMリソースを明示する。
+   cMapUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
+   cMapPacked:true,
+   standardFontDataUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/",
+   wasmUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/wasm/",
+   useSystemFonts:true
+  }).promise;
   if(pdf.numPages>250)throw new Error("250ページを超えるPDFは一度に処理できません。");
   const pages=[];
   for(let n=1;n<=pdf.numPages;n++){
