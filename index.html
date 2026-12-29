@@ -1331,7 +1331,7 @@ function renderPastPerformanceComparison(){
   comparisons.push({horseName:rows[0].horseName,raceDate:rows[0].raceDate,course:rows[0].course,surface:rows[0].surface,distance:rows[0].distance,sourceNames,differences,agreements,manualStatuses});
  });
  if(!comparisons.length){
-  box.textContent="JRA公式・JBISサーチ・吉馬ラボのうち、異なる2出典以上で同一レースの記録が登録されると、ここに比較結果を表示します。比較キー：馬名・日付・競馬場・芝ダート・距離。出典名や資料URLは手入力情報のため、真正性は自動判定しません。";
+  box.textContent=pastPerformances.length?"":"JRA公式・JBISサーチ・吉馬ラボのうち、異なる2出典以上で同一レースの記録が登録されると、ここに比較結果を表示します。比較キー：馬名・日付・競馬場・芝ダート・距離。出典名や資料URLは手入力情報のため、真正性は自動判定しません。";
   return;
  }
  const conflictCount=comparisons.filter(g=>g.differences.length).length;
