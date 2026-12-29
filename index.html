@@ -653,10 +653,10 @@ document.getElementById("pastPerformanceCsvFile")?.addEventListener("change",()=
 let pastPerformanceBulkRows=[];
 let pastPerformanceBulkHeaders=[];
 let pastPerformanceBulkRaceRecords=[];
-function clearPastPerformanceBulkInput(){
+function clearPastPerformanceBulkInput(message){
  const input=document.getElementById("pastBulkText");if(input)input.value="";
  pastPerformanceBulkRows=[];pastPerformanceBulkHeaders=[];pastPerformanceBulkRaceRecords=[];
- const status=document.getElementById("pastBulkStatus");if(status)status.textContent="入力内容をクリアしました。保存済みデータは消えていません。";
+ const status=document.getElementById("pastBulkStatus");if(status)status.textContent=message||"入力内容をクリアしました。保存済みデータは消えていません。";
  ["pastBulkPreview","pastBulkRacePreview"].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent="";el.style.display="none";}});
  const table=document.getElementById("pastBulkEditTable");if(table){table.replaceChildren();table.style.display="none";}
  const button=document.getElementById("importPastBulkButton");if(button)button.disabled=true;
@@ -1154,6 +1154,7 @@ function overwritePastPerformanceBulk(){
  document.getElementById("importPastBulkButton").disabled=true;
  document.getElementById("overwritePastBulkButton").disabled=true;
  renderPastPerformanceList();
+ clearPastPerformanceBulkInput("登録内容を保存しました。貼り付け内容とプレビューは自動でクリアしました。保存済みデータは残っています。");
 }
 function importPastPerformanceBulk(){
  applyPastBulkTableEdits();
@@ -1167,9 +1168,10 @@ function importPastPerformanceBulk(){
  raceRecords=[...newRaceRecords,...raceRecords];
  if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;raceRecords=oldRaces;return;}
  if(!persist("jraRaceRecordsV1",raceRecords)){pastPerformances=old;raceRecords=oldRaces;persist("jraPastPerformancesV1",old);return;}
- document.getElementById("pastBulkStatus").textContent=valid.length+"件の馬ごとの成績と、レース共通情報 "+newRaceRecords.length+"件を端末内に追加しました。既存データは保持されています。";
+ const savedMessage=valid.length+"件の馬ごとの成績と、レース共通情報 "+newRaceRecords.length+"件を端末内に追加しました。既存データは保持されています。";
  document.getElementById("importPastBulkButton").disabled=true;
  renderPastPerformanceList();
+ clearPastPerformanceBulkInput(savedMessage+" 貼り付け内容とプレビューは自動でクリアしました。");
 }
 function addPastPerformance(){
  const value=id=>document.getElementById(id).value.trim();
