@@ -675,49 +675,47 @@ function applyPastBulkTableEdits(){
 
 function parseJraPrintPageToTsv(raw){
  const lines=String(raw||"").split(/\r?\n/);
- const clean=v=>String(v||"").replace(/<br\s*\/?>/gi," ").replace(/\*\*/g,"").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/\s+/g," ").trim();
- const pipeRows=lines.filter(x=>x.trim().startsWith("|")).map(x=>x.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(clean));
+ const clean=v=>String(v||"").replace(/<br\s*\/?\s*>/gi," ").replace(/\*\*/g,"").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+ const splitTable=arr=>arr.map(x=>x.trim().replace(/^\|/,"").replace(/\|\s*$/,"").split("|").map(clean));
+ const pipeRows=splitTable(lines.filter(x=>x.trim().startsWith("|")));
  const tabRows=lines.filter(x=>x.includes("\t")).map(x=>x.split("\t").map(clean));
- const hasHeader=rows=>rows.findIndex(r=>r.some(c=>c.replace(/[\s　]/g,"").includes("着順"))&&r.some(c=>c.replace(/[\s　]/g,"").includes("馬名")));
+ const canon=x=>clean(x).replace(/[\s　]/g,"").replace(/（.*?）/g,"");
+ const hasHeader=rows=>rows.findIndex(r=>r.some(c=>canon(c)==="着順")&&r.some(c=>canon(c)==="馬名"));
  let tables=pipeRows,hi=hasHeader(tables);if(hi<0){tables=tabRows;hi=hasHeader(tables);}if(hi<0)return null;
- const canon=x=>clean(x).replace(/[\s　]/g,"");
  const h=tables[hi].map(canon);
  const ix=(names,fallback)=>{for(const name of names){const i=h.indexOf(name);if(i>=0)return i;}return fallback;};
- const c={p:ix(["着順"],0),f:ix(["枠"],1),n:ix(["馬番"],2),horse:ix(["馬名"],3),age:ix(["性齢"],4),w:ix(["負担重量","斤量"],5),j:ix(["騎手名","騎手"],6),t:ix(["タイム","走破タイム"],7),m:ix(["着差"],8),co:ix(["コーナー通過順位"],9),l:ix(["推定上り","推定上がり","上り"],10),b:ix(["馬体重"],11)};
+ // JRA公式印刷用成績表の標準列順を基準にし、見出し表記の揺れだけ補正する。
+ const c={p:ix(["着順"],0),f:ix(["枠","枠番"],1),n:ix(["馬番"],2),horse:ix(["馬名"],3),age:ix(["性齢"],4),w:ix(["負担重量","斤量"],5),j:ix(["騎手名","騎手"],6),t:ix(["タイム","走破タイム"],7),m:ix(["着差"],8),co:ix(["コーナー通過順位","コーナー"],9),l:ix(["推定上り3F","推定上がり3F","推定上り","推定上がり","上り3F","上がり3F","上り"],10),b:ix(["馬体重"],11)};
  const v=(r,i)=>i>=0&&i<r.length?clean(r[i]):"";
  const all=lines.join("\n"),d=all.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
  const course=(all.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/)||[])[1]||"";
- const rn=(all.match(/(\d{1,2})R\b|(\d{1,2})レース/)||[]);
+ const rn=(all.match(/(?:^|\s)(\d{1,2})R(?:\s|$)|(?:^|\s)(\d{1,2})レース/)||[]);
  const cl=(all.match(/コース[^\n]*/)||[])[0]||"";
  const surface=cl.includes("芝")?"芝":cl.includes("ダート")?"ダート":"";
  const distance=(cl.match(/(\d{3,4})\s*(?:m|メートル)/i)||[])[1]||"";
  const courseDirection=(cl.match(/(?:芝|ダート)\s*・?\s*(右|左|直線)/)||[])[1]||"";
- const conditionLine=lines.slice(0,Math.max(0,lines.findIndex(x=>x.includes("コース")))).map(clean).find(x=>/(\d+歳|未勝利|新馬|オープン|\d勝|牝|牡|セン|指定|混合|馬齢|定量|ハンデ)/.test(x))||"";
+ const courseLineIndex=lines.findIndex(x=>x.includes("コース"));
+ const conditionSource=(courseLineIndex>=0?lines.slice(0,courseLineIndex):lines).map(clean).join(" ");
+ const conditionLine=(conditionSource.match(/\d+歳[^\n]*?(?=コース|$)/)||[])[0]||conditionSource;
  const ageCondition=(conditionLine.match(/(\d+歳以上|\d+歳以下|\d+歳)/)||[])[1]||"";
  const raceClass=(conditionLine.match(/(新馬|未勝利|オープン|\d勝クラス|\d勝)/)||[])[1]||"";
  const sexCondition=/牝/.test(conditionLine)?"牝馬限定":/牡/.test(conditionLine)&&!/牝/.test(conditionLine)?"牡馬限定":/混合/.test(conditionLine)?"牡牝混合":"";
- const designation=/指定/.test(conditionLine)?"指定":/特指/.test(conditionLine)?"特指":"";
+ const designation=/特指/.test(conditionLine)?"特指":/指定/.test(conditionLine)?"指定":"";
  const weightCondition=(conditionLine.match(/(馬齢|定量|ハンデ)/)||[])[1]||"";
- const weather=(all.match(/天候[：:]\s*([^\s　]+)/)||[])[1]||"";
- const going=(all.match(/(?:芝|ダート)[：:]\s*(良|稍重|重|不良)/)||[])[1]||"";
- const lap=(all.match(/ハロンタイム[^0-9]*([0-9.\s-]+)/)||[])[1]||"";
- const laps=lap.split("-").map(x=>x.trim()).filter(x=>/^\d+(\.\d+)?$/.test(x)).join(",");
+ const weather=(all.match(/天候[：:\s]+([^\s　]+)/)||[])[1]||"";
+ const going=(all.match(/(?:芝|ダート)[：:\s]+(良|稍重|重|不良)/)||[])[1]||"";
+ let lap=(all.match(/(?:ハロンタイム|ラップタイム)[^\n\d]*((?:\d{1,2}\.\d\s*[-－ー]\s*)+\d{1,2}\.\d)/)||[])[1]||"";
+ if(!lap){const m=all.match(/((?:\d{1,2}\.\d\s*[-－ー]\s*){4,}\d{1,2}\.\d)/);if(m)lap=m[1];}
+ const laps=lap.split(/[-－ー]/).map(x=>x.trim()).filter(x=>/^\d+(?:\.\d+)?$/.test(x)).join(",");
  const headers=["馬名","レース日","競馬場","芝ダート","距離","馬場","着順","出走頭数","枠番","馬番","斤量","騎手","走破タイム","上がり3F","コーナー通過順位","ラップタイム","出典","性齢","着差","馬体重","馬体重増減","調教師","単勝人気","天候","レース番号","年齢条件","クラス","性別条件","指定条件","負担重量条件","回り"];
  const out=[headers.join("\t")];
- const data=tables.slice(hi+1);
+ const data=tables.slice(hi+1).filter(r=>!r.every(x=>/^:?-{2,}:?$/.test(x)));
  const horseRows=data.filter(r=>/^\d+$/.test(v(r,c.p))&&v(r,c.horse));
  const field=horseRows.length;
- for(const r of horseRows){
-  // JRA印刷表では馬体重の後ろに「増減・調教師・人気」が続く。
-  // 表示上の見出し構造に揺れがあっても、馬ごとの行の列順で確実に取得する。
-  const horseName=v(r,c.horse).replace(/\s*ブリンカー着用\s*$/,"").trim();
-  const body=v(r,c.b)||v(r,11);
-  const change=v(r,c.b+1)||v(r,12);
-  const trainer=v(r,c.b+2)||v(r,13);
-  const pop=v(r,c.b+3)||v(r,14);
-  const last3f=v(r,c.l)||v(r,10);
-  const corners=v(r,c.co)||v(r,9);
-  const row=[horseName,d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),last3f,corners,laps,"JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainer,pop,weather,rn[1]||rn[2]||"",ageCondition,raceClass,sexCondition,designation,weightCondition,courseDirection];
+ for(let ri=0;ri<horseRows.length;ri++){
+  const r=horseRows[ri],horseName=v(r,c.horse).replace(/\s*ブリンカー着用\s*$/,"").trim();
+  const body=v(r,c.b)||v(r,11),change=v(r,c.b+1)||v(r,12),trainer=v(r,c.b+2)||v(r,13),pop=v(r,c.b+3)||v(r,14);
+  const row=[horseName,d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l)||v(r,10),v(r,c.co)||v(r,9),ri===0?laps:"","JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainer,pop,weather,rn[1]||rn[2]||"",ri===0?ageCondition:"",ri===0?raceClass:"",ri===0?sexCondition:"",ri===0?designation:"",ri===0?weightCondition:"",courseDirection];
   out.push(row.join("\t"));
  }
  return out.length>1?out.join("\n"):null;
