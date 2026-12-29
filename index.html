@@ -179,29 +179,25 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </details>
 
 <details class="card">
-<summary><strong>過去走CSVの一括取込（必要なときだけ開く）</strong></summary>
-<div style="margin-top:12px">
-<div class="card">
-<h2>過去走CSVの一括取込</h2>
-<div class="small">利用条件を確認したデータ、または自分で整理したCSVを端末内へまとめて取り込めます。サイトへの自動アクセスは行いません。まずテンプレートを保存し、列名と形式を合わせてください。</div>
-<button class="secondary" type="button" onclick="downloadPastPerformanceCsvTemplate()">CSVテンプレートを保存</button>
-<label class="small" for="pastPerformanceCsvFile">取込CSVファイル</label>
-<input id="pastPerformanceCsvFile" type="file" accept=".csv,text/csv">
-<button id="previewPastPerformanceCsvButton" type="button" onclick="previewPastPerformanceCsv()" disabled>CSVを確認</button>
-<div id="pastPerformanceCsvStatus" class="status">CSV未選択</div>
-<div id="pastPerformanceCsvPreview" class="status" style="white-space:pre-wrap;max-height:260px;overflow:auto;display:none"></div>
-<button id="importPastPerformanceCsvButton" type="button" onclick="importPastPerformanceCsv()" disabled>確認済みデータを端末に登録</button>
-</div>
-
-</div>
-</details>
-
-<details class="card">
 <summary><strong>過去走データ登録</strong></summary>
 <div style="margin-top:12px">
 
 
-<div class="small">過去走データは貼り付け入力で登録します。下の「複数の過去走をまとめて入力」から、JRA公式結果の本文・表形式データ・保存したHTMLファイルを取り込み、プレビューで内容を確認してから保存してください。個別の手入力フォームは廃止しました。登録データはこの端末内だけに保存されます。</div>
+<div class="small">ここにJRA公式レース結果の本文、または見出し行付きの表データを貼り付けて登録します。個別の手入力欄・CSVファイル取込はありません。内容を確認してから端末内へ保存します。</div>
+<label class="small" for="pastBulkText">過去走データを貼り付け</label>
+<textarea id="pastBulkText" rows="9" placeholder="JRA公式レース結果の本文、またはタブ区切りの表をここに貼り付け"></textarea>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+<button type="button" onclick="previewPastPerformanceBulk()">貼り付け内容を確認</button>
+<button type="button" class="secondary" onclick="clearPastPerformanceBulkInput()">入力をクリア</button>
+</div>
+<div id="pastBulkStatus" class="status">まだ貼り付けデータはありません。</div>
+<div id="pastBulkPreview" class="status" style="white-space:pre-wrap;max-height:260px;overflow:auto;display:none"></div>
+<div id="pastBulkRacePreview" class="status" style="white-space:pre-wrap;max-height:220px;overflow:auto;display:none"></div>
+<div id="pastBulkEditTable" style="display:none"></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+<button id="importPastBulkButton" type="button" onclick="importPastPerformanceBulk()" disabled>確認したデータを登録</button>
+<button id="overwritePastBulkButton" type="button" class="secondary" onclick="overwritePastPerformanceBulk()" disabled>既存データを確認して更新</button>
+</div>
 <div id="pastStorageStatus" class="status" style="margin:10px 0"><b>保存状態：</b>端末内データを確認する前です。読み込み完了までお待ちください。</div>
 <div id="pastPerformanceStatus" class="status">過去走データ：読み込み待ち</div>
 <div id="pastPerformanceList" class="small">まだ過去走データはありません。</div>
@@ -209,7 +205,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <button class="secondary" onclick="exportPastPerformancesCSV()">この欄の過去走データをCSV保存</button>
 <button class="secondary" onclick="exportRaceRecordsCSV()">レース共通情報・全体ラップをCSV保存</button>
 <div id="raceRecordsList" class="small">レース共通情報：まだ登録されていません。</div>
-<div class="small">CSV保存はデータが0件でも実行できます。削除は保存済みデータごとに操作できます。過去走の追加・修正は貼り付け内容を確認してから登録してください。</div>
+<div class="small">削除は保存済みデータごとに操作できます。過去走の追加・修正は上の貼り付け欄から行ってください。</div>
 
 </div>
 </details>
