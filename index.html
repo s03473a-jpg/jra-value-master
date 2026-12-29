@@ -268,7 +268,8 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="pastOfficialCheckNote">照合メモ（任意：確認した項目・差異など）</label><input id="pastOfficialCheckNote" placeholder="例：JRA結果PDFで着順・タイムを確認">
 <button id="pastPerformanceSaveButton" onclick="addPastPerformance()">過去走データを保存</button>
 <button id="cancelPastPerformanceEditButton" class="secondary" onclick="cancelPastPerformanceEdit()" style="display:none">編集をキャンセル</button>
-<div id="pastPerformanceStatus" class="status">保存済み：0件</div>
+<div id="pastStorageStatus" class="status" style="margin:10px 0"><b>保存状態：</b>端末内データを確認する前です。読み込み完了までお待ちください。</div>
+<div id="pastPerformanceStatus" class="status">過去走データ：読み込み待ち</div>
 <div id="pastPerformanceList" class="small">まだ過去走データはありません。</div>
 <div id="pastPerformanceComparison" class="status">複数出典の照合結果はここに表示されます。</div>
 <button class="secondary" onclick="exportPastPerformancesCSV()">この欄の過去走データをCSV保存</button>
@@ -1296,7 +1297,8 @@ function deletePastPerformance(id){
 function renderPastPerformanceList(){
  const status=document.getElementById("pastPerformanceStatus"),list=document.getElementById("pastPerformanceList");
  if(!status||!list)return;
- status.textContent="保存済み："+pastPerformances.length+"件。データは端末内に保存されています。";
+ status.textContent="過去走データ："+pastPerformances.length+"件（馬ごとの記録）／レース共通情報："+raceRecords.length+"件";
+ const storageState=document.getElementById("pastStorageStatus");if(storageState&&appStorageReady)storageState.innerHTML="<b>保存状態：</b>"+(pastPerformances.length||raceRecords.length?"端末内ストレージから読み込み済み":"保存データは0件です。登録済みデータが見つかっていません。")+"<br><span class=\"small\">保存先：このブラウザのIndexedDB／最終読込："+new Date().toLocaleString("ja-JP")+"。別のブラウザ・端末とは共有されません。</span>";
  const raceList=document.getElementById("raceRecordsList");if(raceList)raceList.textContent="レース共通情報："+raceRecords.length+"件（全体ラップはレース単位で保存）"+(raceRecords.length?"\\n"+raceRecords.slice(0,10).map(r=>r.raceDate+" "+r.course+" "+(r.raceNumber||"")+"R "+(r.distance||"")+"m｜全体ラップ："+(r.lapTimes||[]).join(", ")+"｜上り4F："+(r.raceLast4F??"未記録")+"秒｜上り3F："+(r.raceLast3F??"未記録")+"秒").join("\\n"):"");
  renderHorsePastSummary();
  renderPastPerformanceComparison();
@@ -1989,7 +1991,8 @@ initializeStorage().then(()=>{
  commonMemos=loadObject("jraHorseMemosV1");
  windInfo=loadObject("jraWindInfoV1");
  if(windInfo&&windInfo.manualOverride===undefined&&String(windInfo.source||"").includes("手入力")){windInfo.manualOverride=true;persist("jraWindInfoV1",windInfo);}
- storageNotice.textContent="端末内データ保存：IndexedDB（移行確認済み）";
+ storageNotice.textContent="端末内データ：読み込み完了（IndexedDB）";
+ const pastStorageState=document.getElementById("pastStorageStatus");if(pastStorageState)pastStorageState.innerHTML="<b>保存状態：</b>端末内データの読み込み完了<br><span class=\"small\">保存先：このブラウザのIndexedDB。過去走 "+pastPerformances.length+"件／レース共通情報 "+raceRecords.length+"件。別のブラウザ・端末とは共有されません。</span>";
  document.body.style.pointerEvents="auto";
  updateCourseProfile();
 updateWindSourceLink();
@@ -2004,7 +2007,8 @@ showHorses();refreshPredictionSelect();showHistory();renderPastPerformanceList()
  console.error("IndexedDB初期化失敗:",e);
  document.body.style.pointerEvents="auto";
  if(appStorageDb){
-  storageNotice.textContent="IndexedDB内データの読み込みに失敗しました。誤った旧データで上書きしないため、アプリを停止しています。再読み込みしても解消しない場合はサポートに連絡してください。";
+  storageNotice.textContent="端末内データの読み込みに失敗しました。保存件数は未確認です。登録・上書き操作をせず、バックアップを確認してください。";
+  const pastStorageState=document.getElementById("pastStorageStatus");if(pastStorageState)pastStorageState.innerHTML="<b>保存状態：</b>読み込みエラー。保存件数は未確認です。<br><span class=\"small\">データを失わないため、登録・上書き・削除は行わず、再読み込み後も同じ場合はバックアップを確認してください。</span>";
   return;
  }
  storageNotice.textContent="IndexedDBを利用できません。既存のlocalStorageデータで動作しています。大容量データの保存には対応できない場合があります。";
