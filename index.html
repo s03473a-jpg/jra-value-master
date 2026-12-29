@@ -678,14 +678,14 @@ function parseJraPrintPageToTsv(raw){
  const c={p:ix("着順"),f:ix("枠"),n:ix("馬番"),horse:ix("馬名"),age:ix("性齢"),w:ix("負担重量"),j:ix("騎手名"),t:ix("タイム"),m:ix("着差"),co:ix("コーナー通過順位"),l:ix("推定上り"),b:ix("馬体重"),tr:ix("調教師名"),pop:ix("単勝人気")};
  const v=(r,i)=>i>=0?clean(r[i]):"",all=lines.join("\n"),d=all.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
  const course=(all.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/)||[])[1]||"",rn=(all.match(/(\d{1,2})R\b|(\d{1,2})レース/)||[]);
- const cl=(all.match(/コース[^\n]*/)||[])[0]||"",surface=cl.includes("芝")?"芝":cl.includes("ダート")?"ダート":"",distance=(cl.match(/(\d{3,4})\s*メートル/)||[])[1]||"";
+ const cl=(all.match(/コース[^\n]*/)||[])[0]||"",surface=cl.includes("芝")?"芝":cl.includes("ダート")?"ダート":"",distance=(cl.match(/(\d{3,4})\s*(?:m|メートル)/i)||[])[1]||"";
  const weather=(all.match(/天候[：:]\s*([^\s　]+)/)||[])[1]||"",going=(all.match(/(?:芝|ダート)[：:]\s*(良|稍重|重|不良)/)||[])[1]||"";
  const lap=(all.match(/ハロンタイム[^0-9]*([0-9.\s-]+)/)||[])[1]||"",laps=lap.split("-").map(x=>x.trim()).filter(x=>/^\d+(\.\d+)?$/.test(x)).join(",");
  const headers=["馬名","レース日","競馬場","芝ダート","距離","馬場","着順","出走頭数","枠番","馬番","斤量","騎手","走破タイム","上がり3F","コーナー通過順位","ラップタイム","出典","性齢","着差","馬体重","馬体重増減","調教師","単勝人気","天候","レース番号"];
  const out=[headers.join("\t")],data=tables.slice(hi+1),field=data.filter(r=>/^\d+$/.test(v(r,c.p))).length;
  for(const r of data){if(!v(r,c.horse)||!/^\d+$/.test(v(r,c.p)))continue;
-  const b=v(r,c.b),change=(b.match(/\(([+-]?\d+)\)/)||[])[1]||v(r,c.b+1).replace(/[()]/g,""),body=(b.match(/\d{3}/)||[])[0]||b;
-  const row=[v(r,c.horse),d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l),v(r,c.co),laps,"JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,v(r,c.tr),v(r,c.pop),weather,rn[1]||rn[2]||""];
+  const b=v(r,c.b),change=(b.match(/\(([+-]?\d+)\)/)||[])[1]||v(r,c.b+1).replace(/[()]/g,""),body=(b.match(/\d{3}/)||[])[0]||b,trainerValue=c.b>=0&&r.length>c.tr+1?v(r,c.b+2):v(r,c.tr),popValue=c.b>=0&&r.length>c.pop+1?v(r,c.b+3):v(r,c.pop);
+  const row=[v(r,c.horse),d?(d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0")):"",course,surface,distance,going,v(r,c.p),String(field),v(r,c.f),v(r,c.n),v(r,c.w).replace(/[▲△]/g,""),v(r,c.j),v(r,c.t),v(r,c.l),v(r,c.co),laps,"JRA公式印刷用ページ",v(r,c.age),v(r,c.m),body,change,trainerValue,popValue,weather,rn[1]||rn[2]||""];
   out.push(row.join("\t"));
  }
  return out.length>1?out.join("\n"):null;
