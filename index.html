@@ -144,35 +144,19 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </details>
 
 <details class="card">
-<summary><strong>出走馬を登録</strong></summary>
+<summary><strong>今回の出走馬を登録（JRA公式出馬表を貼り付け）</strong></summary>
 <div style="margin-top:12px">
-
-
-<input id="horse" placeholder="馬名">
-<div id="horsePastSummary" class="status">馬名を入力すると、保存済みの過去走データを集計します。</div>
-<label class="small" for="commonMemo">この馬の共通メモ（次のレースにも引き継ぎ）</label>
-<textarea id="commonMemo" rows="2" placeholder="例：左回りが得意、スタートに課題"></textarea>
-<label class="small" for="raceMemo">今回のレース用メモ（この予測だけに保存）</label>
-<textarea id="raceMemo" rows="2" placeholder="例：展開が向きそう、馬体重に注目"></textarea>
-<label class="small" for="horseNumber">馬番</label>
-<input id="horseNumber" type="number" min="1" max="18" step="1" placeholder="馬番（例：5）">
-<label class="small" for="frameNumber">枠番（出馬表で確認）</label>
-<input id="frameNumber" type="number" min="1" max="8" step="1" placeholder="枠番（1〜8・任意）">
-<label class="small" for="runningStyle">脚質（現時点の想定）</label>
-<select id="runningStyle"><option value="unknown">未確認</option><option value="逃げ">逃げ</option><option value="先行">先行</option><option value="差し">差し</option><option value="追込">追込</option><option value="自在">自在</option></select>
-<input id="odds" type="number" min="1" step="0.1" placeholder="単勝オッズ 例：8.5">
-<input id="rating" type="number" min="1" max="100" placeholder="馬の評価（1〜100）">
-<label class="small" for="sire">父（種牡馬）</label>
-<input id="sire" placeholder="父の馬名（分かる場合）">
-<label class="small" for="damsire">母父</label>
-<input id="damsire" placeholder="母父の馬名（分かる場合）">
-<label class="small" for="blinkers">今回のブリンカー（馬具）</label>
-<select id="blinkers"><option value="unknown">未確認（資料で確認できていない）</option><option value="first">初ブリンカー（今回から着用）</option><option value="continued">着用継続（前走も着用）</option><option value="removed">今回外す（前走は着用）</option><option value="none">着用なし（前走も今回もなし）</option></select>
-<div class="small">JRA結果の馬名欄に「B」や「ブリンカー着用」とある場合、そのレースで着用しています。馬名には混ぜず、馬具情報として記録します。「未確認」は着用なしとは別です。</div>
-<button onclick="addHorse()">馬を追加</button>
-<button id="horseEditCancelButton" class="secondary" onclick="cancelHorseEdit()" style="display:none">編集をキャンセル</button>
-<div class="small">枠番・馬番・脚質は記録用です。現段階では勝率・期待値の計算には反映しません。現在の馬評価は手入力で、自動能力評価は今後の開発項目です。</div>
-
+<div class="small">JRA公式の出馬表をコピーして、下の枠に貼り付けてください。馬名・馬番・枠番・斤量・騎手・単勝オッズを読み取り、登録済みの過去走データと自動照合します。馬名などの手入力は不要です。</div>
+<label class="small" for="entryCardText"><b>ここに貼り付け</b>（JRA公式出馬表をコピーして下の枠をタップ）</label>
+<textarea id="entryCardText" rows="8" placeholder="JRA公式出馬表をコピーして、ここに貼り付けてください"></textarea>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+<button type="button" onclick="previewEntryCard()">貼り付け内容を確認</button>
+<button type="button" class="secondary" onclick="clearEntryCard()">入力をクリア</button>
+</div>
+<div id="entryCardStatus" class="status">まだ出馬表は貼り付けられていません。</div>
+<div id="entryCardPreview" class="status" style="display:none;white-space:pre-wrap"></div>
+<button id="registerEntryCardButton" type="button" onclick="registerEntryCard()" disabled>この出馬表で出走馬を登録</button>
+<div class="small">登録済み過去走から参考評価を自動計算します。過去走がない馬は「過去走データなし」と表示します。オッズが出馬表に含まれない場合、期待値は算出しません。過去走がない馬の評価は中立値として扱い、能力を推測して補いません。</div>
 </div>
 </details>
 
@@ -1419,68 +1403,72 @@ function renderTreasureScout(){
  const pct=x=>x===null?"データなし":x.toFixed(1)+"%";
  box.innerHTML="<b>【お宝馬スカウター】</b><div><b>今回条件："+escapeHTML(course)+"・"+escapeHTML(surface)+"・"+distance+"m±200m</b></div><div class='small'>暫定抽出ルール：該当条件2走以上・着順パフォーマンス70%以上・入力オッズ5.0倍以上。能力や勝率を推定するモデルではなく、過去実績とオッズの組合せから確認対象を絞る補助機能です。</div><table><tr><th>馬名</th><th>オッズ</th><th>条件実績</th><th>条件件数</th><th>データ品質</th><th>採用出典</th><th>JRA照合・入力確認</th><th>判定</th></tr>"+rows.map(x=>"<tr><td>"+escapeHTML(x.name)+"</td><td>"+(Number.isFinite(Number(x.odds))?Number(x.odds).toFixed(1):"未入力")+"</td><td>"+pct(x.condition)+"</td><td>"+x.n+"</td><td>採用 "+x.usedCount+"走／元データ "+x.rawCount+"件<div class=\'small\'>不一致除外 "+x.conflicts+"件・着順/頭数不足 "+x.incomplete+"件</div></td><td>"+Object.entries(x.sourceCounts).map(([k,v])=>escapeHTML(k)+" "+v+"走").join("／")+"</td><td>JRA照合済み "+x.jraChecked+"件・未照合 "+x.jraUnverified+"件・不一致 "+x.jraMismatch+"件<div class='small'>JRA記録合計 "+x.jraTotal+"件／入力要確認 "+x.needsReview+"件</div></td><td>"+(x.candidate?"<span class='good'>条件実績に注目</span>":x.n<2?"データ不足":"基準未達")+"</td></tr>").join("")+"</table><div class='small'>候補が表示されなくても能力が低いという意味ではありません。出走頭数・着順が記録されたデータが少ない場合や、条件が異なる場合は抽出されません。採用出典はJRA公式を優先し、JRA記録がないレースのみJBISサーチ、吉馬ラボを採用します。JRA照合済み・不一致は利用者が登録した手動ステータスで、自動真正性確認ではありません。入力要確認件数は形式チェック結果です。オッズは手入力値です。実際の期待値・利益を保証しません。</div>";
 }
-function addHorse(){
- const name=document.getElementById("horse").value.trim();
- const horseNumber=Number(document.getElementById("horseNumber").value)||null;
- const frameNumber=Number(document.getElementById("frameNumber").value)||null;
- const runningStyle=document.getElementById("runningStyle").value;
- const odds=Number(document.getElementById("odds").value);
- const rating=Number(document.getElementById("rating").value);
- if(!name||!Number.isFinite(odds)||odds<=0||!Number.isFinite(rating)||rating<1||rating>100){
-  alert("馬名・オッズ・評価を正しく入力してください");return;
+function entryCardRows(){
+ const raw=document.getElementById("entryCardText")?.value||"";
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(!lines.length)return {error:"JRA公式出馬表を貼り付けてください。"};
+ const cells=line=>line.split("\\t").map(x=>x.trim());
+ const normalize=x=>String(x||"").replace(/[\\s　]/g,"").replace(/[（）()]/g,"");
+ const aliases={
+  frame:["枠","枠番"],number:["馬番","馬番号"],name:["馬名","競走馬名"],sexAge:["性齢"],
+  weight:["斤量","負担重量"],jockey:["騎手","騎手名"],odds:["単勝オッズ","オッズ","単勝"]
+ };
+ let headerIndex=-1,header=[];
+ for(let i=0;i<Math.min(lines.length,12);i++){
+  const row=cells(lines[i]).map(normalize);
+  if(row.some(x=>aliases.name.includes(x))&&row.some(x=>aliases.number.includes(x))){headerIndex=i;header=row;break;}
  }
- if(frameNumber!==null&&(!Number.isInteger(frameNumber)||frameNumber<1||frameNumber>8)){alert("枠番は1〜8で入力してください。");return;}
- if(horses.some((h,i)=>h.name===name&&i!==editingHorseIndex)){alert("同じ馬名が登録されています。");return;}
- const commonMemo=document.getElementById("commonMemo").value.trim();
- const raceMemo=document.getElementById("raceMemo").value.trim();
- const sire=document.getElementById("sire").value.trim();
- const damsire=document.getElementById("damsire").value.trim();
- const blinkers=document.getElementById("blinkers").value;
- if(commonMemo){commonMemos[name]=commonMemo;if(!persist("jraHorseMemosV1",commonMemos))return;}
- const updatedHorse={name,horseNumber,frameNumber,runningStyle,odds,rating,commonMemo:commonMemos[name]||"",raceMemo,sire,damsire,blinkers};
- if(editingHorseIndex!==null){horses[editingHorseIndex]=updatedHorse;editingHorseIndex=null;document.querySelector('button[onclick="addHorse()"]').textContent="馬を追加";document.getElementById("horseEditCancelButton").style.display="none";}
- else{horses.push(updatedHorse);}
- if(!persist("jraHorsesV1",horses))return;
- document.getElementById("horse").value="";
- document.getElementById("horseNumber").value="";
- document.getElementById("frameNumber").value="";
- document.getElementById("runningStyle").value="unknown";
- document.getElementById("commonMemo").value="";
- document.getElementById("raceMemo").value="";
- document.getElementById("odds").value="";
- document.getElementById("rating").value="";
- document.getElementById("sire").value="";
- document.getElementById("damsire").value="";
- document.getElementById("blinkers").value="unknown";
+ if(headerIndex<0)return {error:"馬名・馬番の見出し行を検出できませんでした。JRA公式出馬表の表部分をコピーしてください。"};
+ const idx=key=>header.findIndex(x=>aliases[key].includes(x));
+ const columns={frame:idx("frame"),number:idx("number"),name:idx("name"),sexAge:idx("sexAge"),weight:idx("weight"),jockey:idx("jockey"),odds:idx("odds")};
+ const entries=[];
+ for(const line of lines.slice(headerIndex+1)){
+  const row=cells(line);if(row.length<header.length)continue;
+  const name=row[columns.name]||"",num=Number(String(row[columns.number]||"").replace(/[^0-9]/g,""));
+  if(!name||!Number.isInteger(num)||num<1||num>18||/取消|除外|競走中止/.test(name))continue;
+  const parseNum=v=>{const m=String(v||"").replace(/,/g,"").match(/[0-9]+(?:\\.[0-9]+)?/);return m?Number(m[0]):null;};
+  entries.push({name:name.replace(/\\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
+ }
+ if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名の列を含めてコピーしてください。"};
+ const unique=new Set();for(const h of entries){if(unique.has(h.horseNumber))return {error:"馬番 "+h.horseNumber+" が重複しています。貼り付け内容を確認してください。"};unique.add(h.horseNumber);}
+ return {entries};
+}
+function entryCardRating(name){
+ const data=getCanonicalHorsePastRows(name),rows=data.rows;
+ if(!rows.length)return {rating:50,count:0};
+ const values=rows.map(p=>(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100).filter(Number.isFinite);
+ if(!values.length)return {rating:50,count:0};
+ const mean=values.reduce((a,b)=>a+b,0)/values.length;
+ return {rating:Math.max(30,Math.min(70,50+(mean-50)*0.4)),count:values.length};
+}
+function previewEntryCard(){
+ const result=entryCardRows(),status=document.getElementById("entryCardStatus"),preview=document.getElementById("entryCardPreview"),button=document.getElementById("registerEntryCardButton");
+ if(result.error){status.textContent=result.error;preview.style.display="none";button.disabled=true;return;}
+ preview.style.display="block";
+ preview.textContent=result.entries.map(h=>{const r=entryCardRating(h.name);return (h.frameNumber?h.frameNumber+"枠 ":"")+h.horseNumber+"番 "+h.name+"｜過去走 "+r.count+"件｜"+(h.odds!=null?"単勝 "+h.odds+"倍":"オッズ未取得");}).join("\n");
+ status.textContent=result.entries.length+"頭を読み取りました。登録すると現在の出走馬一覧をこの内容に置き換えます。";
+ button.disabled=false;
+}
+function clearEntryCard(){
+ document.getElementById("entryCardText").value="";
+ document.getElementById("entryCardStatus").textContent="まだ出馬表は貼り付けられていません。";
+ document.getElementById("entryCardPreview").style.display="none";
+ document.getElementById("registerEntryCardButton").disabled=true;
+}
+function registerEntryCard(){
+ const result=entryCardRows();if(result.error){alert(result.error);return;}
+ if(!confirm("読み取った"+result.entries.length+"頭で、現在の出走馬一覧を置き換えます。よろしいですか？"))return;
+ const next=result.entries.map(h=>{
+  const past=entryCardRating(h.name);
+  return {name:h.name,horseNumber:h.horseNumber,frameNumber:h.frameNumber,runningStyle:"unknown",odds:h.odds,rating:past.rating,commonMemo:commonMemos[h.name]||"",raceMemo:"",sire:"",damsire:"",blinkers:"unknown",pastPerformanceCount:past.count,jockey:h.jockey,carriedWeight:h.carriedWeight};
+ });
+ const previous=horses;horses=next;
+ if(!persist("jraHorsesV1",horses)){horses=previous;return;}
  lastCalculated=false;
  document.getElementById("savePredictionButton").disabled=true;
- document.getElementById("predictionStatus").textContent="出走馬を変更しました。もう一度計算してください。";
+ document.getElementById("predictionStatus").textContent="出走馬を出馬表から登録しました。勝率を計算してください。";
  showHorses();
-}
-function editHorse(index){
- const h=horses[index];if(!h)return;
- editingHorseIndex=index;
- document.getElementById("horse").value=h.name||"";
- document.getElementById("horseNumber").value=h.horseNumber||"";
- document.getElementById("frameNumber").value=h.frameNumber||"";
- document.getElementById("runningStyle").value=h.runningStyle||"unknown";
- document.getElementById("commonMemo").value=h.commonMemo||commonMemos[h.name]||"";
- document.getElementById("raceMemo").value=h.raceMemo||"";
- document.getElementById("odds").value=h.odds??"";
- document.getElementById("rating").value=h.rating??"";
- document.getElementById("sire").value=h.sire||"";
- document.getElementById("damsire").value=h.damsire||"";
- document.getElementById("blinkers").value=h.blinkers||"unknown";
- document.querySelector('button[onclick="addHorse()"]').textContent="変更を保存";
- document.getElementById("horseEditCancelButton").style.display="inline-block";
- document.getElementById("horse").scrollIntoView({behavior:"smooth",block:"center"});
-}
-function cancelHorseEdit(){
- editingHorseIndex=null;
- ["horse","horseNumber","frameNumber","commonMemo","raceMemo","odds","rating","sire","damsire"].forEach(id=>document.getElementById(id).value="");
- document.getElementById("runningStyle").value="unknown";document.getElementById("blinkers").value="unknown";
- document.querySelector('button[onclick="addHorse()"]').textContent="馬を追加";
- document.getElementById("horseEditCancelButton").style.display="none";
+ document.getElementById("entryCardStatus").textContent=next.length+"頭を登録しました。過去走データと照合済みです。";
 }
 function deleteHorse(index){
  const h=horses[index];if(!h)return;
@@ -1491,22 +1479,23 @@ function deleteHorse(index){
  showHorses();
 }
 function calculate(){
- if(!horses.length){alert("先に馬を登録してください");return;}
- const total=horses.reduce((s,h)=>s+Math.exp(h.rating/15),0);
+ if(!horses.length){alert("先にJRA公式出馬表を貼り付けてください");return;}
+ const total=horses.reduce((sum,h)=>sum+Math.exp((Number(h.rating)||50)/15),0);
  horses=horses.map(h=>{
-  const probability=Math.exp(h.rating/15)/total;
-  return {...h,probability,ev:probability*h.odds};
+  const probability=Math.exp((Number(h.rating)||50)/15)/total;
+  const odds=Number(h.odds);
+  return {...h,probability,ev:Number.isFinite(odds)&&odds>0?probability*odds:null};
  });
  lastCalculated=true;
  document.getElementById("savePredictionButton").disabled=false;
- document.getElementById("predictionStatus").textContent="計算済みです。内容を確認して「この予測を保存」を押してください。";
+ document.getElementById("predictionStatus").textContent="参考勝率を計算しました。オッズ未取得の馬は期待値を表示しません。";
  showHorses();
 }
 function showHorses(){
  const box=document.getElementById("results");
- if(!horses.length){box.textContent="馬を登録してください。";renderTreasureScout();return;}
- box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>推定勝率</th><th>期待値</th><th>操作</th></tr>"+
- horses.map((h,i)=>`<tr><td>${h.frameNumber? h.frameNumber+"枠・":""}${h.horseNumber? h.horseNumber+"番 ":""}${escapeHTML(h.name)}<div class="small">${escapeHTML(h.runningStyle||"未確認")} ${h.commonMemo?"・共通メモあり ":""}${h.raceMemo?"・今回メモあり":""}</div></td><td>${h.odds.toFixed(1)}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined?"":h.ev>=1?"good":"bad"}">${h.ev===undefined?"未計算":h.ev.toFixed(2)}</td><td><button class="secondary" onclick="editHorse(${i})">編集</button> <button class="secondary" onclick="deleteHorse(${i})">削除</button></td></tr>`).join("")+"</table>";
+ if(!horses.length){box.textContent="JRA公式出馬表を貼り付けてください。";renderTreasureScout();return;}
+ box.innerHTML="<table><tr><th>馬名</th><th>オッズ</th><th>過去走</th><th>参考勝率</th><th>期待値</th><th>操作</th></tr>"+
+ horses.map((h,i)=>`<tr><td>${h.frameNumber?h.frameNumber+"枠・":""}${h.horseNumber?h.horseNumber+"番 ":""}${escapeHTML(h.name)}<div class="small">${escapeHTML(h.jockey||"騎手未取得")}${h.carriedWeight!=null?"・"+h.carriedWeight+"kg":""}</div></td><td>${Number.isFinite(Number(h.odds))&&Number(h.odds)>0?Number(h.odds).toFixed(1):"未取得"}</td><td>${h.pastPerformanceCount||0}件${h.pastPerformanceCount?"":"（データなし）"}</td><td>${h.probability===undefined?"未計算":(h.probability*100).toFixed(1)+"%"}</td><td class="${h.ev===undefined||h.ev===null?"":h.ev>=1?"good":"bad"}">${h.ev===undefined||h.ev===null?"算出不可":h.ev.toFixed(2)}</td><td><button class="secondary" onclick="deleteHorse(${i})">削除</button></td></tr>`).join("")+"</table>";
  renderTreasureScout();
 }
 function savePrediction(){
