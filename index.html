@@ -1072,6 +1072,7 @@ function previewPastPerformanceBulk(){
  const originalHeaders=rows[0].map(x=>String(x||"").replace(/^\\uFEFF/,"").trim());
  const removeIndexes=new Set();
  duplicateAliases.forEach(([alias,canonical])=>{const ai=originalHeaders.indexOf(alias),ci=originalHeaders.indexOf(canonical);if(ai>=0&&ci>=0&&ai!==ci)removeIndexes.add(ai);});
+ const lapColumnIndex=originalHeaders.indexOf("ラップタイム");if(lapColumnIndex>=0)removeIndexes.add(lapColumnIndex);
  if(removeIndexes.size){for(let ri=0;ri<rows.length;ri++)rows[ri]=rows[ri].filter((_,ci)=>!removeIndexes.has(ci));}
 
  if(rows.length<2){status.textContent="見出し行とデータ行が必要です。表をコピーして貼り付けてください。";preview.style.display="none";return;}
