@@ -1418,46 +1418,58 @@ function entryCardRows(){
   const row=cells(lines[i]).map(normalize);
   if(row.some(x=>aliases.name.includes(x))&&row.some(x=>aliases.number.includes(x))){headerIndex=i;header=row;break;}
  }
- if(headerIndex<0)return {error:"馬名・馬番の見出し行を検出できませんでした。JRA公式出馬表の表部分をコピーしてください。"};
- const idx=key=>header.findIndex(x=>aliases[key].includes(x));
- const columns={frame:idx("frame"),number:idx("number"),name:idx("name"),sexAge:idx("sexAge"),weight:idx("weight"),jockey:idx("jockey"),odds:idx("odds")};
- const entries=[];
- for(const line of lines.slice(headerIndex+1)){
-  const row=cells(line);if(row.length<header.length)continue;
-  const name=row[columns.name]||"",num=Number(String(row[columns.number]||"").replace(/[^0-9]/g,""));
-  if(!name||!Number.isInteger(num)||num<1||num>18||/取消|除外|競走中止/.test(name))continue;
-  const parseNum=v=>{const m=String(v||"").replace(/,/g,"").match(/[0-9]+(?:\.[0-9]+)?/);return m?Number(m[0]):null;};
-  entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
+ const parseNum=v=>{const m=String(v||"").replace(/,/g,"").match(/[0-9]+(?:\.[0-9]+)?/);return m?Number(m[0]):null;};
+ let entries=[];
+ if(headerIndex>=0){
+  const idx=key=>header.findIndex(x=>aliases[key].includes(x));
+  const columns={frame:idx("frame"),number:idx("number"),name:idx("name"),sexAge:idx("sexAge"),weight:idx("weight"),jockey:idx("jockey"),odds:idx("odds")};
+  for(const line of lines.slice(headerIndex+1)){
+   const row=cells(line);if(row.length<header.length)continue;
+   const name=row[columns.name]||"",num=Number(String(row[columns.number]||"").replace(/[^0-9]/g,""));
+   if(!name||!Number.isInteger(num)||num<1||num>18||/取消|除外|競走中止/.test(name))continue;
+   entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
+  }
+ }else{
+  // JRA公式の「馬柱」形式：枠・馬番の行から次の枠行までを1頭として読む
+  const starts=[];
+  lines.forEach((line,i)=>{const m=line.match(/^枠\s*([1-8])\S*\s+(\d{1,2})\s*$/);if(m)starts.push({i,frame:Number(m[1]),number:Number(m[2])});});
+  if(!starts.length)return {error:"JRA公式出馬表の馬番行を検出できませんでした。出馬表本文をそのまま貼り付けてください。"};
+  for(let n=0;n<starts.length;n++){
+   const st=starts[n],block=lines.slice(st.i+1,starts[n+1]?.i??lines.length);
+   let nameIndex=0;
+   while(nameIndex<block.length&&(/^(ブリンカー着用|勝負服の画像)$/.test(block[nameIndex])||/^\d{1,2}番?$/.test(block[nameIndex])))nameIndex++;
+   const name=block[nameIndex]||"";
+   if(!name||/^(取消|除外|競走中止)$/.test(name))continue;
+   let odds=null;
+   for(let i=nameIndex+1;i<Math.min(block.length,nameIndex+5);i++){if(/^\d+(?:\.\d+)?$/.test(block[i])){odds=Number(block[i]);break;}}
+   const sexIndex=block.findIndex(x=>/^[牡牝セ]\d+\//.test(x));
+   let carriedWeight=null,jockey="";
+   if(sexIndex>=0){
+    for(let i=sexIndex+1;i<Math.min(block.length,sexIndex+5);i++){
+     const wm=block[i].match(/^(\d+(?:\.\d+)?)kg$/);
+     if(wm){carriedWeight=Number(wm[1]);jockey=block[i+1]||"";break;}
+    }
+   }
+   entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:st.number,frameNumber:st.frame,sexAge:sexIndex>=0?block[sexIndex]:"",carriedWeight,jockey,odds});
+  }
  }
- if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名の列を含めてコピーしてください。"};
+ if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名を含むJRA公式出馬表を貼り付けてください。"};
  const unique=new Set();for(const h of entries){if(unique.has(h.horseNumber))return {error:"馬番 "+h.horseNumber+" が重複しています。貼り付け内容を確認してください。"};unique.add(h.horseNumber);}
- return {entries};
-}
-function entryCardRating(name){
- const data=getCanonicalHorsePastRows(name),rows=data.rows;
- if(!rows.length)return {rating:50,count:0};
- const values=rows.map(p=>(Number(p.fieldSize)-Number(p.finishPosition))/(Number(p.fieldSize)-1)*100).filter(Number.isFinite);
- if(!values.length)return {rating:50,count:0};
- const mean=values.reduce((a,b)=>a+b,0)/values.length;
- return {rating:Math.max(30,Math.min(70,50+(mean-50)*0.4)),count:values.length};
-}
-function previewEntryCard(){
- const result=entryCardRows(),status=document.getElementById("entryCardStatus"),preview=document.getElementById("entryCardPreview"),button=document.getElementById("registerEntryCardButton");
- if(result.error){status.textContent=result.error;preview.style.display="none";button.disabled=true;return;}
- preview.style.display="block";
- preview.textContent=result.entries.map(h=>{const r=entryCardRating(h.name);return (h.frameNumber?h.frameNumber+"枠 ":"")+h.horseNumber+"番 "+h.name+"｜過去走 "+r.count+"件｜"+(h.odds!=null?"単勝 "+h.odds+"倍":"オッズ未取得");}).join("\n");
- status.textContent=result.entries.length+"頭を読み取りました。登録すると現在の出走馬一覧をこの内容に置き換えます。";
- button.disabled=false;
-}
-function clearEntryCard(){
- document.getElementById("entryCardText").value="";
- document.getElementById("entryCardStatus").textContent="まだ出馬表は貼り付けられていません。";
- document.getElementById("entryCardPreview").style.display="none";
- document.getElementById("registerEntryCardButton").disabled=true;
+ const dateMatch=raw.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
+ const venueMatch=raw.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/);
+ const raceMatch=raw.match(/(\d{1,2})レース\s*\n?([^\n]+)/);
+ const distanceMatch=raw.match(/コース：\s*([1-9,]+)メートル（(芝|ダート)/);
+ return {entries,raceMeta:{date:dateMatch?dateMatch[1]+"/"+String(dateMatch[2]).padStart(2,"0")+"/"+String(dateMatch[3]).padStart(2,"0"):null,course:venueMatch?venueMatch[1]:null,race:raceMatch?raceMatch[1]+"R "+raceMatch[2].trim():null,distance:distanceMatch?Number(distanceMatch[1].replace(/,/g,"")):null,surface:distanceMatch?distanceMatch[2]:null}};
 }
 function registerEntryCard(){
  const result=entryCardRows();if(result.error){alert(result.error);return;}
  if(!confirm("読み取った"+result.entries.length+"頭で、現在の出走馬一覧を置き換えます。よろしいですか？"))return;
+ const meta=result.raceMeta||{};
+ if(meta.date)document.getElementById("raceDate").value=meta.date;
+ if(meta.course)document.getElementById("course").value=meta.course;
+ if(meta.race)document.getElementById("race").value=meta.race;
+ if(meta.surface)document.getElementById("surface").value=meta.surface;
+ if(meta.distance){const distance=document.getElementById("distance");if([...distance.options].some(o=>Number(o.value)===meta.distance))distance.value=String(meta.distance);}
  const next=result.entries.map(h=>{
   const past=entryCardRating(h.name);
   return {name:h.name,horseNumber:h.horseNumber,frameNumber:h.frameNumber,runningStyle:"unknown",odds:h.odds,rating:past.rating,commonMemo:commonMemos[h.name]||"",raceMemo:"",sire:"",damsire:"",blinkers:"unknown",pastPerformanceCount:past.count,jockey:h.jockey,carriedWeight:h.carriedWeight};
