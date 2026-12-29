@@ -802,7 +802,7 @@ function parseSingleJraPrintPageToTsv(raw){
    if(cornerLines.length)margin=margin.split(cornerLines[0])[0].trim();
    if(infoLine)margin=margin.replace(infoLine,"").trim();
    const marginToken=(margin.match(/^(アタマ|ハナ|クビ|大差|[０-９\d／/ １-９]+)$/)||[])[0]||margin;
-   const body=info?info[2]:"",change=info?info[3]:"",trainer=info?info[4]:"",pop=info?info[5]:"",last=info?info[1]:"";
+   const body=info?info[2]:"",change=info?info[3]:"",trainer=info?info[4]:"",pop=info?info[5]:"",last=/平均1F/.test(text)?"":(info?info[1]:"");
    const frame=m[3],horseNo=m[4],rank=m[1]||"中止",finishTime=time;
    const row=[rank,frame,horseNo,name,ageMatch[1]+ageMatch[2],carried,jockey,time,marginToken,corner,last,body,change,trainer,pop,raceDate,course,surface,distance,goingValue,String(starts.length),carried,jockey,finishTime,last,"JRA公式印刷用ページ",weather,raceMatch?raceMatch[1]:"",age,klass,sex,designation,weightCondition,direction,""];
    out.push(row.join("\t"));
