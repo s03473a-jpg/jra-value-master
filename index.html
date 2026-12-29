@@ -260,7 +260,6 @@ for (const card of [...document.querySelectorAll('body > .card')]) {
   card.replaceWith(details);
 }
 let horses=[],predictions=[],history=[],pastPerformances=[],raceRecords=[],commonMemos={};
-let editingPastPerformanceId=null;
 
 let lastCalculated=false;
 let editingHorseIndex=null;
@@ -935,81 +934,6 @@ function importPastPerformanceBulk(){
  document.getElementById("importPastBulkButton").disabled=true;
  renderPastPerformanceList();
  clearPastPerformanceBulkInput(savedMessage+" 貼り付け欄とプレビューを閉じました。",true);
-}
-function addPastPerformance(){
- const value=id=>document.getElementById(id).value.trim();
- const horseName=value("pastHorseName"),raceDate=normalizeRaceDate(value("pastRaceDate"));
- const publishedRaw=value("pastSourcePublishedAt"),publishedAt=publishedRaw?normalizeRaceDate(publishedRaw):null;
- if(!raceDate){alert("レース日は8桁（例：20261201）または YYYY/MM/DD 形式で入力してください。");return;}
- if(publishedRaw&&!publishedAt){alert("資料の掲載・更新日は8桁（例：20261201）または YYYY/MM/DD 形式で入力してください。");return;}
- const distance=Number(value("pastDistance"))||null;
- const finishPosition=Number(value("pastFinish"))||null;
- const fieldSize=Number(value("pastFieldSize"))||null;
- const frameNumber=Number(value("pastFrame"))||null;
- const horseNumber=Number(value("pastHorseNumber"))||null;
- const carriedWeight=Number(value("pastWeight"))||null;
- const last3F=Number(value("pastLast3F"))||null;
- const lapText=value("pastLapTimes");
- const lapTimes=lapText?lapText.split(",").map(x=>Number(x.trim())):null;
- if(!horseName||!raceDate||!distance){alert("馬名・レース日・距離は入力してください。");return;}
- if(!Number.isInteger(distance)||distance<1000||distance>5000){alert("距離を正しく入力してください。");return;}
- if(finishPosition!==null&&(!Number.isInteger(finishPosition)||finishPosition<1||finishPosition>30)){alert("着順を確認してください。");return;}
- if(fieldSize!==null&&(!Number.isInteger(fieldSize)||fieldSize<1||fieldSize>30)){alert("出走頭数を確認してください。");return;}
- if(finishPosition!==null&&fieldSize!==null&&finishPosition>fieldSize){alert("着順が出走頭数を超えています。");return;}
- if(frameNumber!==null&&(!Number.isInteger(frameNumber)||frameNumber<1||frameNumber>8)){alert("枠番は1〜8です。");return;}
- if(horseNumber!==null&&(!Number.isInteger(horseNumber)||horseNumber<1||horseNumber>18)){alert("馬番は1〜18です。");return;}
- if(lapTimes&&lapTimes.some(x=>!Number.isFinite(x)||x<8||x>30)){alert("ラップタイムは秒数をカンマ区切りで入力してください。");return;}
- const sourceType=value("pastSourceType");
- const officialStatus=value("pastOfficialCheckStatus")||"未照合";
- if((officialStatus==="照合済み"||officialStatus==="不一致")&&(!value("pastSourceUrl")||!value("pastOfficialCheckNote"))){alert("JRA照合を記録する場合は、確認した公式資料のURLと照合メモを入力してください。資料未確認の場合は「未照合」のまま保存してください。");return;}
- const existing=editingPastPerformanceId?pastPerformances.find(x=>x.id===editingPastPerformanceId):null;
- const record={
-  id:existing?existing.id:"past-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),
-  horseName,raceDate,course:value("pastCourse"),surface:value("pastSurface"),distance,
-  going:value("pastGoing")||null,courseLayout:value("pastCourseLayout")||null,
-  finishPosition,fieldSize,frameNumber,horseNumber,carriedWeight,
-  jockey:value("pastJockey")||null,raceTime:value("pastRaceTime")||null,last3F,
-  cornerOrder:value("pastCornerOrder")||null,lapTimes,
-  source:{name:sourceType,type:sourceType==="JRA公式"?"official":sourceType==="JBISサーチ"?"crosscheck":sourceType==="吉馬ラボ"?"vendor_reference":sourceType==="スマート出馬表（参考）"?"reference":sourceType==="netkeiba補助"?"supplement":"manual",url:value("pastSourceUrl")||null,sourceRecordId:value("pastSourceRecordId")||null,publishedAt:publishedAt||null,retrievedAt:new Date().toISOString()},
-  officialCheck:{status:officialStatus,note:value("pastOfficialCheckNote")||null,checkedAt:(officialStatus==="照合済み"||officialStatus==="不一致")?(existing?.officialCheck?.status===officialStatus?existing.officialCheck.checkedAt:new Date().toISOString()):null},
-  recordedAt:existing?.recordedAt||new Date().toISOString()
- };
- Object.assign(record,validatePastPerformanceRecord(record));
- if(!existing&&pastPerformances.some(x=>x.horseName===horseName&&x.raceDate===raceDate&&x.course===record.course&&x.distance===distance)){
-  if(!confirm("同じ馬・日付・競馬場・距離の記録が既にあります。別記録として追加しますか？"))return;
- }
- const old=pastPerformances.slice();
- if(existing){pastPerformances=pastPerformances.map(x=>x.id===existing.id?record:x);}
- else{pastPerformances.unshift(record);}
- if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}
- const wasEdit=!!existing;
- cancelPastPerformanceEdit();
- document.getElementById("pastPerformanceStatus").textContent=(wasEdit?"過去走データを更新しました。":"過去走データを保存しました。")+" 入力確認："+record.verificationStatus+(record.qualityNotes.length?"／確認事項："+record.qualityNotes.join("・"):"")+"。出典の真正性を自動確認したものではありません。";
- renderPastPerformanceList();
-}
-function editPastPerformance(id){
- const p=pastPerformances.find(x=>x.id===id);if(!p)return;
- editingPastPerformanceId=id;
- const set=(field,value)=>{const el=document.getElementById(field);if(el)el.value=value??"";};
- set("pastHorseName",p.horseName);set("pastRaceDate",formatRaceDate(p.raceDate));set("pastCourse",p.course);
- set("pastSurface",p.surface);set("pastDistance",p.distance);set("pastFinish",p.finishPosition);
- set("pastFieldSize",p.fieldSize);set("pastGoing",p.going);set("pastCourseLayout",p.courseLayout);
- set("pastFrame",p.frameNumber);set("pastHorseNumber",p.horseNumber);set("pastWeight",p.carriedWeight);
- set("pastJockey",p.jockey);set("pastRaceTime",p.raceTime);set("pastLast3F",p.last3F);
- set("pastCornerOrder",p.cornerOrder);set("pastLapTimes",Array.isArray(p.lapTimes)?p.lapTimes.join(","):"");
- set("pastSourceType",p.source?.name||"その他・手入力");set("pastSourceUrl",p.source?.url);set("pastSourcePublishedAt",formatRaceDate(p.source?.publishedAt));set("pastSourceRecordId",p.source?.sourceRecordId);
- set("pastOfficialCheckStatus",p.officialCheck?.status||"未照合");set("pastOfficialCheckNote",p.officialCheck?.note);
- document.getElementById("pastPerformanceSaveButton").textContent="変更を保存";
- document.getElementById("cancelPastPerformanceEditButton").style.display="block";
- document.getElementById("pastPerformanceStatus").textContent="編集中："+p.horseName+"（保存前に内容を確認してください）";
- document.getElementById("pastHorseName").scrollIntoView({behavior:"smooth",block:"center"});
-}
-function cancelPastPerformanceEdit(){
- editingPastPerformanceId=null;
- ["pastHorseName","pastRaceDate","pastDistance","pastFinish","pastFieldSize","pastFrame","pastHorseNumber","pastWeight","pastJockey","pastRaceTime","pastLast3F","pastCornerOrder","pastLapTimes","pastSourceUrl","pastSourcePublishedAt","pastSourceRecordId","pastOfficialCheckNote"].forEach(id=>document.getElementById(id).value="");
- ["pastCourse","pastSurface","pastGoing","pastCourseLayout","pastSourceType","pastOfficialCheckStatus"].forEach(id=>document.getElementById(id).selectedIndex=0);
- document.getElementById("pastPerformanceSaveButton").textContent="過去走データを保存";
- document.getElementById("cancelPastPerformanceEditButton").style.display="none";
 }
 function editPastPerformance(id){
  const p=pastPerformances.find(x=>x.id===id);if(!p)return;
