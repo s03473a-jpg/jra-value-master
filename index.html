@@ -537,9 +537,17 @@ async function initializeStorage(){
  const migrated=[];
  for(const key of APP_STORAGE_KEYS){
   const stored=await readAppStorage(appStorageDb,key);
-  if(stored.found){appStorageCache.set(key,stored.value);continue;}
   let legacy=null;
   try{const raw=localStorage.getItem(key);if(raw!==null)legacy=JSON.parse(raw);}catch(e){}
+  if(stored.found){
+   let value=stored.value;
+   const storedEmpty=Array.isArray(value)?value.length===0:(value&&typeof value==="object"?Object.keys(value).length===0:value==null);
+   const legacyHasData=Array.isArray(legacy)?legacy.length>0:(legacy&&typeof legacy==="object"?Object.keys(legacy).length>0:false);
+   // IndexedDBに空データだけが先に作られ、旧localStorageに実データが残っている場合は旧データを救済する。
+   if(storedEmpty&&legacyHasData){value=legacy;await writeAppStorage(appStorageDb,key,value);migrated.push(key+"（空データから救済）");}
+   appStorageCache.set(key,value);
+   continue;
+  }
   const fallback=key==="jraHorseMemosV1"||key==="jraWindInfoV1"?{}:[];
   const value=legacy===null?fallback:legacy;
   appStorageCache.set(key,value);
