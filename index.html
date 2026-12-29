@@ -934,9 +934,11 @@ function parseJraPrintPageToTsv(raw){
  return outputs.length?[commonHeader.join("\t"),...outputs.map(r=>r.join("\t"))].join("\n"):null;
 }
 function previewPastPerformanceBulk(){
+ const status=document.getElementById("pastBulkStatus"),preview=document.getElementById("pastBulkPreview"),button=document.getElementById("importPastBulkButton");
+ status.textContent="解析しています…";
+ try {
  let text=document.getElementById("pastBulkText").value.trim();
  const converted=parseJraPrintPageToTsv(text),parsedRaceLaps=parsedJraPrintRaceLapTimes.slice(),parsedRaceLast4F=parsedJraPrintRaceLast4F,parsedRaceLast3F=parsedJraPrintRaceLast3F;if(converted){text=converted;document.getElementById("pastBulkText").value=text;}
- const status=document.getElementById("pastBulkStatus"),preview=document.getElementById("pastBulkPreview"),button=document.getElementById("importPastBulkButton");
  const overwriteButton=document.getElementById("overwritePastBulkButton");if(overwriteButton)overwriteButton.disabled=true;
  pastPerformanceBulkRows=[];pastPerformanceBulkRaceRecords=[];button.disabled=true;
  const racePreview=document.getElementById("pastBulkRacePreview");if(racePreview){racePreview.style.display="none";racePreview.textContent="";}
