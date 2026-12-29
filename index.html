@@ -221,8 +221,6 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <select id="pastOfficialCheckStatus"><option value="未照合">未照合</option><option value="照合済み">JRA公式と照合済み</option><option value="不一致">JRA公式と不一致・要調査</option></select>
 <label class="small" for="pastOfficialCheckNote">照合メモ（任意：確認した項目・差異など）</label><input id="pastOfficialCheckNote" placeholder="例：JRA結果PDFで着順・タイムを確認">
 <button id="pastPerformanceSaveButton" onclick="addPastPerformance()">過去走データを保存</button>
-<button class="secondary" onclick="addSamplePastPerformances()">架空テスト過去走を自動入力（テストホースB・2件）</button>
-<button class="secondary" onclick="deleteSamplePastPerformances()">架空テスト過去走をまとめて削除</button>
 <button id="cancelPastPerformanceEditButton" class="secondary" onclick="cancelPastPerformanceEdit()" style="display:none">編集をキャンセル</button>
 <div id="pastPerformanceStatus" class="status">保存済み：0件</div>
 <div id="pastPerformanceList" class="small">まだ過去走データはありません。</div>
@@ -520,31 +518,6 @@ function validatePastPerformanceRecord(record){
  return {verificationStatus:notes.length?"要確認":"入力チェック済み・出典未照合",qualityNotes:notes,validationCheckedAt:new Date().toISOString()};
 }
 
-function addSamplePastPerformances(){
- const samples=[{raceDate:"2026-11-15",finishPosition:2},{raceDate:"2026-10-18",finishPosition:3}];
- const existing=samples.filter(x=>pastPerformances.some(p=>p.testOnly===true&&p.horseName==="テストホースB"&&p.raceDate===x.raceDate&&p.course==="中山"&&p.distance===1600));
- if(existing.length){alert("架空テスト過去走は既に登録されています。重複登録はしません。");return;}
- const now=new Date().toISOString();
- const records=samples.map((x,i)=>{
-  const record={id:"sample-past-"+Date.now()+"-"+i,horseName:"テストホースB",raceDate:x.raceDate,course:"中山",surface:"芝",distance:1600,going:"良",courseLayout:null,finishPosition:x.finishPosition,fieldSize:12,frameNumber:null,horseNumber:null,carriedWeight:null,jockey:null,raceTime:null,last3F:null,cornerOrder:null,lapTimes:null,source:{name:"テスト専用（架空）",type:"test",url:null,sourceRecordId:null,publishedAt:null,retrievedAt:now},officialCheck:{status:"未照合",note:"架空テストデータ。実在のレース結果ではありません。",checkedAt:null},recordedAt:now,testOnly:true};
-  return Object.assign(record,validatePastPerformanceRecord(record));
- });
- const old=pastPerformances.slice();pastPerformances=records.concat(pastPerformances);
- if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}
- renderPastPerformanceList();
- const status=document.getElementById("pastPerformanceStatus");
- if(status)status.textContent="架空テスト過去走を2件登録しました。実在の競走記録ではなく、出典「テスト専用（架空）」として区別されています。";
-}
-function deleteSamplePastPerformances(){
- const samples=pastPerformances.filter(p=>p.testOnly===true);
- if(!samples.length){alert("削除できる架空テスト過去走はありません。");return;}
- if(!confirm("架空テスト過去走 "+samples.length+"件を削除しますか？通常の過去走データは削除されません。"))return;
- const old=pastPerformances.slice();pastPerformances=pastPerformances.filter(p=>p.testOnly!==true);
- if(!persist("jraPastPerformancesV1",pastPerformances)){pastPerformances=old;return;}
- renderPastPerformanceList();
- const status=document.getElementById("pastPerformanceStatus");
- if(status)status.textContent="架空テスト過去走 "+samples.length+"件を削除しました。通常データは保持されています。";
-}
 let pastPerformanceCsvRows=[];
 function downloadPastPerformanceCsvTemplate(){
  const header=["馬名","レース日","競馬場","芝ダート","距離","馬場","着順","出走頭数","枠番","馬番","斤量","騎手","走破タイム","上がり3F","コーナー通過順位","ラップタイム","出典","出典URL","掲載日","資料ID"];
