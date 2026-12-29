@@ -910,7 +910,7 @@ function parseJraStandardResultTextToTsv(raw){
   const afterName=joined.slice(prefix?prefix[0].length:0);
   const am=afterName.match(/^(.*?)\s+(牡|牝|セ|せん)\s*(\d+)\s+([\d.]+)\s+(.+?)\s+(\d{1,2}:\d{2}\.\d)(?:\s+(.*))?$/);
   if(!am)continue;
-  const name=clean(am[1]),sexAge=am[2]+am[3],carried=am[4],jockey=clean(am[5]),time=am[6];
+  const name=clean(am[1]).replace(/ブリンカー着用/g,"").replace(/\s*B$/i,"").trim(),sexAge=am[2]+am[3],carried=am[4],jockey=clean(am[5]),time=am[6];
   const bodyMatch=joined.match(/(\d{3,4})\s*\(([+\-＋－−]?\d+)\)/);
   let last3="",body="",change="",trainer="",pop="",corner="",margin="";
   if(bodyMatch){
