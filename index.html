@@ -682,14 +682,14 @@ function parseJraPrintPageToTsv(raw){
  const isHead=r=>r.some(x=>canon(x)==="着順")&&r.some(x=>canon(x)==="馬名");
  // 貼り付け形式が混在する場合に備え、見出しが見つかった形式のうち
  // 実際に馬データ行を最も多く含む表を採用する。
- const candidates=[pipe,tab].map(rows=>{const head=rows.findIndex(isHead);if(head<0)return {rows,head:-1,count:0};const hh=rows[head].map(canon),pi=hh.indexOf("着順"),ni=hh.indexOf("馬名");const count=rows.slice(head+1).filter(r=>/^\\d+$/.test(clean(r[pi]))&&clean(r[ni])).length;return {rows,head,count};}).filter(x=>x.head>=0).sort((a,b)=>b.count-a.count);
+ const candidates=[pipe,tab].map(rows=>{const head=rows.findIndex(isHead);if(head<0)return {rows,head:-1,count:0};const hh=rows[head].map(canon),pi=hh.indexOf("着順"),ni=hh.indexOf("馬名");const count=rows.slice(head+1).filter(r=>/^\d+$/.test(clean(r[pi]))&&clean(r[ni])).length;return {rows,head,count};}).filter(x=>x.head>=0).sort((a,b)=>b.count-a.count);
  if(!candidates.length)return null;
  let t=candidates[0].rows,hi=candidates[0].head;
  const h=t[hi].map(canon),ix=(names,fb)=>{for(const n of names){const k=h.indexOf(n);if(k>=0)return k;}return fb;};
  const c={p:ix(["着順"],0),f:ix(["枠","枠番"],1),n:ix(["馬番"],2),horse:ix(["馬名"],3),age:ix(["性齢"],4),w:ix(["負担重量","斤量"],5),j:ix(["騎手名","騎手"],6),time:ix(["タイム","走破タイム"],7),margin:ix(["着差"],8),corner:ix(["コーナー通過順位","コーナー"],9),last:ix(["推定上り","推定上がり","推定上り3F","推定上がり3F","上り3F","上がり3F"],10),body:ix(["馬体重"],11),trainer:ix(["調教師名","調教師"],12),pop:ix(["単勝人気"],13)};
  const v=(r,i)=>i>=0&&i<r.length?clean(r[i]):"",all=lines.join("\n");
  const d=all.match(/(20\d{2})年\s*(\d{1,2})月\s*(\d{1,2})日/),course=(all.match(/(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)/)||[])[1]||"";
- const rn=all.match(/(?:^|\s)(\d{1,2})R(?:\s|$)|(?:^|\s)(\d{1,2})レース/),cl=lines.find(x=>x.includes("コース"))||"";
+ const rn=all.match(/(?:^|\s)(\d{1,2})R(?:\s|$)|(?:^|\s)(\d{1,2})レース/),cl=lines.find(x=>/(?:芝|ダート).*\d{3,4}\s*m|\d{3,4}\s*m.*(?:芝|ダート)/i.test(x))||"";
  const surface=cl.includes("芝")?"芝":cl.includes("ダート")?"ダート":"",distance=(cl.match(/(\d{3,4})\s*(?:m|メートル)/i)||[])[1]||"",direction=(cl.match(/(?:芝|ダート)\s*[・:]?\s*(右|左|直線)/)||[])[1]||"";
  const before=all.split("コース")[0],am=before.match(/(\d+歳(?:以上|以下)?)/),cond=am?before.slice(before.lastIndexOf(am[1])):before;
  const age=am?am[1]:"",klass=(cond.match(/(新馬|未勝利|オープン|\d勝クラス|\d勝)/)||[])[1]||"",sex=/牝/.test(cond)?"牝馬限定":/牡/.test(cond)?"牡馬限定":/混合/.test(cond)?"牡牝混合":"",designation=/特指/.test(cond)?"特指":/指定/.test(cond)?"指定":"",weight=(cond.match(/(馬齢|定量|ハンデ)/)||[])[1]||"";
@@ -701,9 +701,9 @@ function parseJraPrintPageToTsv(raw){
  // JRA印刷表では馬体重の増減が独立セルになり、見出し末尾に空セルが残る形式がある。
  // その場合、馬体重より後ろの調教師名・人気はデータ行だけ1列右へずれる。
  horses.forEach((r,i)=>{const bc=v(r,c.body),bm=bc.match(/^([\d,]+)\s*(?:\(([+\-＋－]?\d+)\)|（([+\-＋－]?\d+)）)?$/),body=bm?bm[1].replace(/,/g,""):bc;
- const separateChange=!bm&&/^[+\-＋－]?\d+$/.test(v(r,c.body+1));
- const change=bm?(bm[2]||bm[3]||""):(separateChange?v(r,c.body+1):"");
- const tailShift=separateChange&&!!v(r,c.trainer+1)&&/^\d+$/.test(v(r,c.pop+1))?1:0;
+ const separateChange=/^[+\-＋－]?\d+$/.test(v(r,c.body+1));
+ const change=(bm&&(bm[2]||bm[3]))||(separateChange?v(r,c.body+1):"");
+ const tailShift=separateChange&&/^[+\-＋－]?\d+$/.test(v(r,c.trainer))&&!!v(r,c.trainer+1)?1:0;
  const trainer=v(r,c.trainer+tailShift),pop=v(r,c.pop+tailShift),carried=v(r,c.w).replace(/[▲△]/g,"");
  out.push([v(r,c.p),v(r,c.f),v(r,c.n),v(r,c.horse).replace(/\s*ブリンカー着用\s*$/,""),v(r,c.age),carried,v(r,c.j),v(r,c.time),v(r,c.margin),v(r,c.corner),v(r,c.last),body,change,trainer,pop,d?d[1]+"/"+d[2].padStart(2,"0")+"/"+d[3].padStart(2,"0"):"",course,surface,distance,going,String(field),carried,v(r,c.j),v(r,c.time),v(r,c.last),"JRA公式印刷用ページ",weather,rn?(rn[1]||rn[2]||""):"",i===0?age:"",i===0?klass:"",i===0?sex:"",i===0?designation:"",i===0?weight:"",direction,i===0?laps:""].join("\t"));
  });
