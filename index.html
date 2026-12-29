@@ -763,8 +763,8 @@ function parseSingleJraPrintPageToTsv(raw){
   const weather=(text.match(/天候\s*([^\s]+)/)||[])[1]||"";
   const going=(text.match(/ダート\s*(良|稍重|重|不良)|芝\s*(良|稍重|重|不良)/)||[]);
   const goingValue=going[1]||going[2]||"";
-  const courseInfo=(text.match(/コース：\s*([\d,]+)メートル（(芝|ダート)・(右|左|直線)）/)||[]);
-  const distance=courseInfo[1]?courseInfo[1].replace(/,/g,""):"",surface=courseInfo[2]||"",direction=courseInfo[3]||"";
+  const courseInfo=(text.match(/コース：\s*([\d,]+)メートル（(芝|ダート)(?:・(右|左|直線))?）/)||[]);
+  const distance=courseInfo[1]?courseInfo[1].replace(/,/g,""):"",surface=/障害/.test(text.slice(0,text.indexOf("コース：")))? "障害":(courseInfo[2]||""),direction=courseInfo[3]||"";
   const age=(text.match(/(?:^|\n)(\d歳(?:以上|以下)?)/)||[])[1]||"";
   const klass=(text.match(/(\d歳)?\s*(新馬|未勝利|オープン|\d勝クラス)/)||[])[2]||"";
   const sex=/牝［指定］|牝[指定]/.test(text)?"牝馬限定":/牡［指定］|牡[指定]/.test(text)?"牡馬限定":"";
