@@ -308,6 +308,23 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 
 <script>
+// 風向・風速カード以外のトップレベルカードを初期状態で折りたたむ
+for (const card of [...document.querySelectorAll('body > .card')]) {
+  const heading = card.querySelector(':scope > h2');
+  if (!heading || heading.textContent.trim().startsWith('風向・風速')) continue;
+  const details = document.createElement('details');
+  details.className = card.className;
+  const summary = document.createElement('summary');
+  const title = document.createElement('strong');
+  title.textContent = heading.textContent.trim();
+  summary.appendChild(title);
+  details.appendChild(summary);
+  const content = document.createElement('div');
+  content.style.marginTop = '12px';
+  for (const child of [...card.childNodes]) if (child !== heading) content.appendChild(child);
+  details.appendChild(content);
+  card.replaceWith(details);
+}
 let horses=[],predictions=[],history=[],pastPerformances=[],commonMemos={},windInfo=null;
 let editingPastPerformanceId=null;
 
