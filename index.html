@@ -98,30 +98,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </select>
 
 </div>
-<details class="card">
-<summary><strong>風向・風速（自動予報＋手入力）</strong></summary>
-<div style="margin-top:12px">
 
-
-<div class="small">Open-Meteoの競馬場付近の時間別予報を取得します。競馬場内の実測値ではなく、地点モデルによる予報です。</div>
-<div class="row" style="display:flex;gap:8px;align-items:end">
-<div style="flex:1"><label class="small" for="windRefreshMinutes">自動更新</label><select id="windRefreshMinutes"><option value="0">しない</option><option value="30">30分ごと</option><option value="60" selected>1時間ごと</option></select></div>
-<div style="flex:1"><button type="button" onclick="fetchWindForecast(false)">風予報を取得</button></div>
-</div>
-<button class="secondary" type="button" onclick="switchWindToAuto()">予報に切り替えて再取得</button>
-<div class="small">予報対象日時に最も近い時間別予報を取得します。空欄の場合は現在時刻を対象にします。対象時刻から90分以上離れた予報は採用しません。予報は原則7日先までです。</div>
-<div class="row" style="display:flex;gap:8px">
-<div style="flex:1"><label class="small" for="windDirection">風向</label><select id="windDirection"><option value="">未入力</option><option>北</option><option>北北東</option><option>北東</option><option>東北東</option><option>東</option><option>東南東</option><option>南東</option><option>南南東</option><option>南</option><option>南南西</option><option>南西</option><option>西南西</option><option>西</option><option>西北西</option><option>北西</option><option>北北西</option><option>静穏</option></select></div>
-<div style="flex:1"><label class="small" for="windSpeed">風速（m/s）</label><input id="windSpeed" type="number" min="0" max="60" step="0.1" placeholder="例：3.5"></div></div>
-<label class="small" for="windForecastAt">予報対象時刻</label><input id="windForecastAt" type="datetime-local">
-<button type="button" onclick="applyWindInfo()">入力した風情報を保存（手入力優先）</button>
-<div id="windStatus" class="status">風情報は未登録です。</div>
-<a id="windSourceLink" class="source-link" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteoのデータ・利用条件</a>
-
-<div class="small">自動取得データはOpen-Meteo提供。出典表示：Weather data by Open-Meteo.com（CC BY 4.0）。手入力を保存すると自動更新は停止し、入力値を自動取得で上書きしません。「自動取得に切り替える」を押した場合のみ、手入力優先を解除します。取得失敗時は保存済みデータを保持します。</div>
-
-</div>
-</details>
 </details>
 
 
