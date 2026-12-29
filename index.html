@@ -110,8 +110,8 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <div style="flex:1"><label class="small" for="windRefreshMinutes">自動更新</label><select id="windRefreshMinutes"><option value="0">しない</option><option value="30">30分ごと</option><option value="60" selected>1時間ごと</option></select></div>
 <div style="flex:1"><button type="button" onclick="fetchWindForecast(false)">風予報を取得</button></div>
 </div>
-<button class="secondary" type="button" onclick="switchWindToAuto()">自動取得に切り替える</button>
-<div class="small">予報対象時刻を指定すると、その時刻に最も近い時間別予報を取得します。空欄の場合は現在時刻以降で最も近い予報を選びます。</div>
+<button class="secondary" type="button" onclick="switchWindToAuto()">予報に切り替えて再取得</button>
+<div class="small">予報対象日時に最も近い時間別予報を取得します。空欄の場合は現在時刻を対象にします。対象時刻から90分以上離れた予報は採用しません。予報は原則7日先までです。</div>
 <div class="row" style="display:flex;gap:8px">
 <div style="flex:1"><label class="small" for="windDirection">風向</label><select id="windDirection"><option value="">未入力</option><option>北</option><option>北北東</option><option>北東</option><option>東北東</option><option>東</option><option>東南東</option><option>南東</option><option>南南東</option><option>南</option><option>南南西</option><option>南西</option><option>西南西</option><option>西</option><option>西北西</option><option>北西</option><option>北北西</option><option>静穏</option></select></div>
 <div style="flex:1"><label class="small" for="windSpeed">風速（m/s）</label><input id="windSpeed" type="number" min="0" max="60" step="0.1" placeholder="例：3.5"></div></div>
@@ -1862,31 +1862,53 @@ function updateWindSourceLink(){const l=document.getElementById("windSourceLink"
 function renderWindStatus(){const b=document.getElementById("windStatus");if(!windInfo||!windInfo.direction||windInfo.speed===null||windInfo.speed===undefined){b.textContent="風情報は未登録です。";return;}const manual=!!windInfo.manualOverride;b.textContent=windInfo.course+"｜"+windInfo.direction+"・"+Number(windInfo.speed).toFixed(1)+" m/s｜対象："+(windInfo.forecastAt||"時刻未設定")+"｜取得・保存："+new Date(windInfo.savedAt||windInfo.retrievedAt).toLocaleString("ja-JP")+"｜出典："+(windInfo.source||"不明")+(manual?"｜手入力優先中":"")+(windInfo.retrievedAt?"｜取得日時："+new Date(windInfo.retrievedAt).toLocaleString("ja-JP"):"");}
 function compassFromDegrees(deg){const dirs=["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];return dirs[Math.round(Number(deg)/22.5)%16];}
 function localTokyoHour(){const x=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Tokyo",hour12:false});return x.replace(" ","T").slice(0,13)+":00";}
+function windTargetDate(){
+ const raw=document.getElementById("windForecastAt").value;
+ if(raw){
+  const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/);
+  if(!m)throw new Error("予報対象日時を正しく指定してください");
+  return {iso:m[1]+"-"+m[2]+"-"+m[3]+"T"+m[4]+":"+m[5],ms:Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4]),Number(m[5]))};
+ }
+ const tokyo=localTokyoHour();
+ return {iso:tokyo,ms:Date.parse(tokyo+":00+09:00")};
+}
 async function fetchWindForecast(force=false){
  const course=document.getElementById("course").value;
  if(windFetchInProgress)return;
- if(windInfo?.manualOverride&&!force){document.getElementById("windStatus").textContent="手入力優先中のため、自動取得を停止しています。自動取得に切り替える場合は上のボタンを押してください。";return;}
- if(windManualDraft&&!force){document.getElementById("windStatus").textContent="風向・風速を編集中のため自動取得を保留しました。手入力を保存するか、自動取得に切り替えてください。";return;}
- const coords=windCourseCoordinates[course];if(!coords){document.getElementById("windStatus").textContent="競馬場の地点情報がありません。";return;}
- windFetchInProgress=true;document.getElementById("windStatus").textContent=course+"競馬場付近の風予報を取得中…";
+ if(windInfo?.manualOverride&&!force){document.getElementById("windStatus").textContent="手入力優先中です。保存した風情報は自動更新で上書きしません。予報を使う場合は「予報に切り替えて再取得」を押してください。";return;}
+ if(windManualDraft&&!force){document.getElementById("windStatus").textContent="手入力欄を編集中です。保存するか、予報に切り替えてください。";return;}
+ const coords=windCourseCoordinates[course];
+ if(!coords){document.getElementById("windStatus").textContent="競馬場を選択してください。";return;}
+ let target;
+ try{target=windTargetDate();}catch(e){document.getElementById("windStatus").textContent=e.message;return;}
+ windFetchInProgress=true;
+ const status=document.getElementById("windStatus");
+ status.textContent=course+"競馬場付近の"+target.iso+"の時間別予報を取得中…";
  try{
-  const params=new URLSearchParams({latitude:String(coords[0]),longitude:String(coords[1]),hourly:"wind_speed_10m,wind_direction_10m",forecast_days:"3",timezone:"Asia/Tokyo",wind_speed_unit:"ms"});
-  const response=await fetch("https://api.open-meteo.com/v1/forecast?"+params.toString());
-  if(!response.ok)throw new Error("HTTP "+response.status);
+  const params=new URLSearchParams({latitude:String(coords[0]),longitude:String(coords[1]),hourly:"wind_speed_10m,wind_direction_10m",forecast_days:"7",timezone:"Asia/Tokyo",wind_speed_unit:"ms"});
+  const response=await fetch("https://api.open-meteo.com/v1/forecast?"+params.toString(),{cache:"no-store"});
+  if(!response.ok)throw new Error("天気予報サービス応答："+response.status);
   const data=await response.json(),times=data.hourly?.time,speeds=data.hourly?.wind_speed_10m,directions=data.hourly?.wind_direction_10m;
-  if(!Array.isArray(times)||!Array.isArray(speeds)||!Array.isArray(directions)||!times.length)throw new Error("予報データの形式が不正です");
-  const requested=document.getElementById("windForecastAt").value;
-  const target=requested?requested.slice(0,13)+":00":localTokyoHour();
+  if(!Array.isArray(times)||!Array.isArray(speeds)||!Array.isArray(directions)||!times.length)throw new Error("予報データが空、または形式が異なります");
   let idx=-1,best=Infinity;
-  times.forEach((t,i)=>{const delta=Math.abs(new Date(t).getTime()-new Date(target).getTime());if(Number.isFinite(delta)&&delta<best&&Number.isFinite(speeds[i])&&Number.isFinite(directions[i])){best=delta;idx=i;}});
-  if(idx<0)throw new Error("対象時刻の予報がありません");
+  times.forEach((t,i)=>{
+   const ms=Date.parse(t+":00+09:00"),delta=Math.abs(ms-target.ms);
+   if(Number.isFinite(ms)&&delta<best&&Number.isFinite(Number(speeds[i]))&&Number.isFinite(Number(directions[i]))){best=delta;idx=i;}
+  });
+  if(idx<0||best>90*60*1000)throw new Error("指定日時に近い時間別予報がありません。予報対象日時を確認してください（取得可能期間は原則7日先まで）。");
+  if(document.getElementById("course").value!==course)throw new Error("競馬場が変更されたため、取得結果を破棄しました。");
+  if(windInfo?.manualOverride&&!force)throw new Error("取得中に手入力優先へ切り替わったため、保存しませんでした。");
   const now=new Date().toISOString(),speed=Number(speeds[idx]),direction=speed<0.3?"静穏":compassFromDegrees(directions[idx]);
-  const n={course,direction,speed:Number(speed.toFixed(1)),directionDegrees:Number(directions[idx]),forecastAt:times[idx],savedAt:now,retrievedAt:now,source:"Open-Meteo（時間別予報）",sourceUrl:"https://open-meteo.com/",latitude:coords[0],longitude:coords[1],manualOverride:false};
+  const n={course,direction,speed:Number(speed.toFixed(1)),directionDegrees:Number(directions[idx]),forecastAt:times[idx]+":00",savedAt:now,retrievedAt:now,source:"Open-Meteo（時間別予報）",sourceUrl:"https://open-meteo.com/",latitude:coords[0],longitude:coords[1],manualOverride:false};
   if(!persist("jraWindInfoV1",n))throw new Error("端末への保存に失敗しました");
   windInfo=n;windManualDraft=false;
-  document.getElementById("windDirection").value=n.direction;document.getElementById("windSpeed").value=n.speed;document.getElementById("windForecastAt").value=n.forecastAt;
+  document.getElementById("windDirection").value=n.direction;
+  document.getElementById("windSpeed").value=n.speed;
+  document.getElementById("windForecastAt").value=n.forecastAt;
   renderWindStatus();
- }catch(e){document.getElementById("windStatus").textContent="自動取得に失敗しました（"+String(e.message||e)+"）。保存済みの風情報は保持しています。";}finally{windFetchInProgress=false;}
+ }catch(e){
+  status.textContent="風予報を更新できませんでした："+String(e.message||e)+"。以前の保存データは変更していません。";
+ }finally{windFetchInProgress=false;}
 }
 function switchWindToAuto(){windManualDraft=false;if(windInfo?.manualOverride){const previous=windInfo;windInfo={...windInfo,manualOverride:false};if(!persist("jraWindInfoV1",windInfo)){windInfo=previous;return;}}fetchWindForecast(true);}
 function configureWindAutoRefresh(){if(windRefreshTimer!==null){clearInterval(windRefreshTimer);windRefreshTimer=null;}const minutes=Number(document.getElementById("windRefreshMinutes").value)||0;if(minutes>0)windRefreshTimer=setInterval(()=>fetchWindForecast(false),minutes*60*1000);}
@@ -1966,11 +1988,13 @@ function updateOfficialSourceStatus(){
 }
 document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
 document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
-document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();renderTreasureScout();if(!windInfo?.manualOverride)fetchWindForecast(false);});
+document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();updateWindSourceLink();renderTreasureScout();windManualDraft=false;if(!windInfo?.manualOverride)fetchWindForecast(false);else renderWindStatus();});
 document.getElementById("windDirection").addEventListener("change",()=>{windManualDraft=true;});
 document.getElementById("windSpeed").addEventListener("input",()=>{windManualDraft=true;});
 
 document.getElementById("windRefreshMinutes").addEventListener("change",configureWindAutoRefresh);
+document.getElementById("raceDate").addEventListener("change",()=>{if(!windInfo?.manualOverride&&!windManualDraft)fetchWindForecast(false);});
+document.getElementById("windForecastAt").addEventListener("change",()=>{if(!windInfo?.manualOverride&&!windManualDraft)fetchWindForecast(false);});
 document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();renderTreasureScout();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("courseLayout").addEventListener("change",updateCourseChangeStatus);
