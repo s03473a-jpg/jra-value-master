@@ -1408,7 +1408,7 @@ function entryCardRows(){
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!lines.length)return {error:"JRA公式出馬表を貼り付けてください。"};
  const cells=line=>line.split("\t").map(x=>x.trim());
- const normalize=x=>String(x||"").replace(/[\\s　]/g,"").replace(/[（）()]/g,"");
+ const normalize=x=>String(x||"").replace(/[\s　]/g,"").replace(/[（）()]/g,"");
  const aliases={
   frame:["枠","枠番"],number:["馬番","馬番号"],name:["馬名","競走馬名"],sexAge:["性齢"],
   weight:["斤量","負担重量"],jockey:["騎手","騎手名"],odds:["単勝オッズ","オッズ","単勝"]
@@ -1426,8 +1426,8 @@ function entryCardRows(){
   const row=cells(line);if(row.length<header.length)continue;
   const name=row[columns.name]||"",num=Number(String(row[columns.number]||"").replace(/[^0-9]/g,""));
   if(!name||!Number.isInteger(num)||num<1||num>18||/取消|除外|競走中止/.test(name))continue;
-  const parseNum=v=>{const m=String(v||"").replace(/,/g,"").match(/[0-9]+(?:\\.[0-9]+)?/);return m?Number(m[0]):null;};
-  entries.push({name:name.replace(/\\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
+  const parseNum=v=>{const m=String(v||"").replace(/,/g,"").match(/[0-9]+(?:\.[0-9]+)?/);return m?Number(m[0]):null;};
+  entries.push({name:name.replace(/\s+/g," ").trim(),horseNumber:num,frameNumber:columns.frame>=0?parseNum(row[columns.frame]):null,sexAge:columns.sexAge>=0?row[columns.sexAge]:"",carriedWeight:columns.weight>=0?parseNum(row[columns.weight]):null,jockey:columns.jockey>=0?row[columns.jockey]:"",odds:columns.odds>=0?parseNum(row[columns.odds]):null});
  }
  if(!entries.length)return {error:"出走馬の行を読み取れませんでした。馬番・馬名の列を含めてコピーしてください。"};
  const unique=new Set();for(const h of entries){if(unique.has(h.horseNumber))return {error:"馬番 "+h.horseNumber+" が重複しています。貼り付け内容を確認してください。"};unique.add(h.horseNumber);}
