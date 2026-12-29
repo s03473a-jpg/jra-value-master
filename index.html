@@ -1407,7 +1407,7 @@ function entryCardRows(){
  const raw=document.getElementById("entryCardText")?.value||"";
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!lines.length)return {error:"JRA公式出馬表を貼り付けてください。"};
- const cells=line=>line.split("\\t").map(x=>x.trim());
+ const cells=line=>line.split("\t").map(x=>x.trim());
  const normalize=x=>String(x||"").replace(/[\\s　]/g,"").replace(/[（）()]/g,"");
  const aliases={
   frame:["枠","枠番"],number:["馬番","馬番号"],name:["馬名","競走馬名"],sexAge:["性齢"],
