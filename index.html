@@ -125,46 +125,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 </div>
 </details>
 
-<details class="card">
-<summary><strong>外部資料・PDF取込ツール（必要なときだけ開く）</strong></summary>
-<div style="margin-top:12px">
-<div class="card">
-<h2>JRA公式データ参照・取込準備</h2>
-<div id="officialSourceStatus" class="status">選択した開催条件に合わせて、JRA公式の資料を開けます。</div>
-<a class="source-link" href="https://www.jra.go.jp/keiba/rpdf/" target="_blank" rel="noopener">開催場別出馬表（公式PDF）を開く</a>
-<a class="source-link" href="https://www.jra.go.jp/datafile/seiseki/" target="_blank" rel="noopener">過去レース成績・成績表PDFを開く</a>
-<a class="source-link" href="https://www.jra.go.jp/datafile/seiseki/laptime/" target="_blank" rel="noopener">JRA公式 各馬ラップタイム・ポジションマップを開く（対象GⅠ）</a>
-<a class="source-link" href="https://www.jra.go.jp/keiba/baba/" target="_blank" rel="noopener">JRA公式 馬場情報を開く</a>
-<a class="source-link" href="https://www.jra.go.jp/keiba/" target="_blank" rel="noopener">JRA公式 出馬表・オッズ・レース結果を開く</a>
-<a class="source-link" href="https://www.jra.go.jp/use/index.html" target="_blank" rel="noopener">JRA公式 ご利用に際して・著作権等を確認</a>
-<a class="source-link" href="https://www.jra.go.jp/faq/contact.html" target="_blank" rel="noopener">JRA公式 お問い合わせ窓口案内</a>
-<div class="small">JRA公式の各馬ラップタイムPDFは対象GⅠ（J・GⅠを除く）が原則翌日掲載です。一般レースのコーナー通過順位・ラップ等はnetkeibaも補完候補として扱います。現在は参照機能のみで、自動取得・データ保存は未実装です。JRAの公開ページに掲載されていることだけでは、機械的な自動取得・蓄積・再利用の許諾を確認できたことにはなりません。利用条件が確認できるまでは自動アクセスを行いません。JRAの一般向け意見フォームは現在一時休止中と案内されています。お問い合わせページで電話窓口をご確認ください。開催場別出馬表PDFの掲載期間は8週間です。過去成績は1986年以降の検索ページ、2002年以降は成績PDFも案内されています。</div>
-</div>
 
-<div class="card">
-<h2>netkeiba データ参照（個人分析用）</h2>
-<a class="source-link" href="https://db.netkeiba.com/" target="_blank" rel="noopener">netkeiba データベースを開く</a>
-<div class="small">コーナー通過順位・ラップタイムなど、JRA公式情報を補う候補データの確認に使います。現在は参照リンクのみで、自動取得・自動保存は未実装です。netkeibaの利用規約と公式FAQに従い、取得データをGitHubや公開ページへ転載・再配布しません。個人用の分析に限り、利用条件を確認した方法で取り扱います。</div>
-</div>
-
-
-
-<div class="card">
-<h2>JRA公式成績表PDFの取込</h2>
-<div class="small">JRA公式サイトから保存した成績表PDFを選択すると、ページごとの文字情報を抽出して確認・保存できます。現時点ではJRA公式PDFのみを対象にし、netkeibaデータの取込とは分けています。PDFの表を構造化して予測データへ反映する機能は次段階です。</div>
-<label class="small" for="jraPdfFile">JRA公式 成績表PDF</label>
-<input id="jraPdfFile" type="file" accept="application/pdf,.pdf">
-<button id="extractPdfButton" onclick="extractJraPdf()" disabled>PDFから文字情報を抽出</button>
-<div id="pdfImportStatus" class="status">PDF未選択</div>
-<div id="pdfExtractPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
-<button id="downloadPdfTextButton" class="secondary" onclick="downloadExtractedPdfText()" disabled>抽出テキストを保存</button>
-<button id="analyzePdfButton" class="secondary" onclick="analyzeJraPdfText()" disabled>成績項目の候補を整理</button>
-<div id="pdfAnalysisStatus" class="status">文字抽出後に、項目候補を確認できます。予測データへは自動登録しません。</div>
-<div id="pdfAnalysisPreview" class="status" style="white-space:pre-wrap;max-height:320px;overflow:auto;display:none"></div>
-</div>
-
-</div>
-</details>
 
 <details class="card">
 <summary><strong>JRA公式コース情報</strong></summary>
