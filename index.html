@@ -265,34 +265,6 @@ let editingPastPerformanceId=null;
 let lastCalculated=false;
 let editingHorseIndex=null;
 
-const courseFacts = {
- "札幌":{url:"https://www.jra.go.jp/facilities/race/sapporo/course/",芝:"直線266.1m・高低差0.7m",ダート:"直線264.3m・高低差0.9m"},
- "函館":{url:"https://www.jra.go.jp/facilities/race/hakodate/course.html",芝:"直線262.1m・高低差3.5m",ダート:"直線260.3m・高低差3.5m"},
- "福島":{url:"https://www.jra.go.jp/facilities/race/fukushima/course/index.html",芝:"直線292.0m・高低差1.9m",ダート:"直線295.7m・高低差2.1m"},
- "新潟":{url:"https://www.jra.go.jp/facilities/race/niigata/course/",芝:"内回り直線358.7m／外回り658.7m・高低差0.8m／2.2m",ダート:"直線353.9m・高低差0.6m"},
- "東京":{url:"https://www.jra.go.jp/facilities/race/tokyo/course/",芝:"直線525.9m・高低差2.7m",ダート:"直線501.6m・高低差2.5m"},
- "中山":{url:"https://www.jra.go.jp/facilities/race/nakayama/course/index.html",芝:"直線310m・高低差5.3m",ダート:"直線308m・高低差4.5m"},
- "中京":{url:"https://www.jra.go.jp/facilities/race/chukyo/course/index.html",芝:"直線412.5m・高低差3.5m",ダート:"直線410.7m・高低差3.4m"},
- "京都":{url:"https://www.jra.go.jp/facilities/race/kyoto/course/index.html",芝:"内回り直線328.4m／外回り403.7m・高低差3.1m／4.3m",ダート:"直線329.1m"},
- "阪神":{url:"https://www.jra.go.jp/facilities/race/hanshin/course/",芝:"内回り直線356.5m／外回り473.6m・高低差1.9m／2.4m",ダート:"直線352.7m・高低差1.6m"},
- "小倉":{url:"https://www.jra.go.jp/facilities/race/kokura/course/",芝:"直線293m・高低差3.0m",ダート:"直線291.3m・高低差2.9m"}
-};
-const courseTraits = {
- "札幌":{芝:"大きめで丸みのあるコース。4つのコーナーは比較的ゆったり。スパイラルカーブは採用されていません。起伏は小さく、直線も短め。",ダート:"芝コースに近い丸みのあるレイアウト。直線は短めで、スパイラルカーブは採用されていません。"},
- "函館":{芝:"コンパクトな小回り。3・4コーナーにスパイラルカーブを採用。直線はJRA全場でも最短クラスで、起伏もあります。",ダート:"コンパクトな小回り。3・4コーナーにスパイラルカーブを採用。直線は短く、高低差があります。"},
- "福島":{芝:"JRA全場で最もコンパクトな部類。3・4コーナーはスパイラルカーブ。コース全体にアップダウンがあり、ゴール前にも上りがあります。",ダート:"コンパクトな右回り。3・4コーナーはスパイラルカーブ。全体に起伏があり、直線は短めです。"},
- "新潟":{芝:"内回り・外回り・直線1000mの3つの形態。3・4コーナーはスパイラルカーブ。外回りは非常に大きく、直線658.7m。",ダート:"左回りで3・4コーナーはスパイラルカーブ。直線353.9mとダートでは長め。"},
- "東京":{芝:"左回りの大きなコース。コーナーはゆったりしており、小回りではありません。直線525.9mで、直線途中に上り坂があります。",ダート:"左回りの大きなコース。コーナーはゆったり。直線501.6mとJRA最長で、ゴール前に坂があります。"},
- "中山":{芝:"内回り・外回りがあります。内回りはコーナーがタイトな小回り。直線は短めですが、ゴール前に急坂があります。",ダート:"右回りの比較的コンパクトなコース。直線は308mで、ゴール前に急坂があります。"},
- "中京":{芝:"左回り。3・4コーナーはスパイラルカーブ。直線412.5mで、直線入口に急坂がありタフな設定です。",ダート:"左回り。3・4コーナーはスパイラルカーブ。直線410.7mと長く、直線入口に坂があります。"},
- "京都":{芝:"内回り・外回りがあります。3コーナー付近に名物の坂があり、外回りは大きく、内回りはコーナーがタイトです。",ダート:"右回り。直線329.1m。芝コースのような3コーナーの大きな丘はありません。"},
- "阪神":{芝:"内回り・外回りがあります。外回りは大きくゆったり、内回りは比較的コンパクト。ゴール前に急坂があります。",ダート:"右回り。直線352.7m。ゴール前に上り坂があり、最後までスタミナが問われます。"},
- "小倉":{芝:"平坦・小回りの特徴。3・4コーナーはスパイラルカーブ。直線は293mで平坦ですが、コース全体には起伏があります。",ダート:"右回りの小回り。直線291.3mで、コース全体に起伏があります。"}
-};
-const courseRouteByDistance = {
- "京都":{芝:{1100:"内回り",1200:"内回り",1400:"内回り・外回り（両設定）",1600:"内回り・外回り（両設定）",1800:"外回り",2000:"内回り・外回り（両設定）",2200:"外回り",2400:"外回り",3000:"外回り",3200:"外回り"}},
- "中山":{芝:{1200:"外回り",1600:"外回り",1800:"内回り",2000:"内回り",2200:"外回り",2500:"内回り",2600:"外回り",3200:"内回り・外回り（両設定）",3600:"内回り",4000:"外回り"}}
-};
 function getSelectedDistance(){
  const selected=document.getElementById("distance").value;
  return selected==="other"?(Number(document.getElementById("customDistance").value)||0):(Number(selected)||0);
@@ -306,47 +278,6 @@ function updateCourseChangeStatus(){
  if(!prev||!current){box.textContent="前回："+(prev?prev+"コース":"未確認")+" → 今回："+(current?current+"コース":"未確認")+"。公式発表を確認して選択してください。";return;}
  if(prev==="対象外"||current==="対象外"){box.textContent="前回："+prev+" → 今回："+current+"。芝コース替わりの比較対象外です。";return;}
  box.textContent=prev+"コース → "+current+"コース："+(prev===current?"コース替わりなし":"コース替わりあり。柵位置の違いを考慮して過去成績を比較します。");
-}
-function updateCourseProfile(){
- const course=document.getElementById("course").value;
- const surface=document.getElementById("surface").value;
- const distance=getSelectedDistance();
- const fact=courseFacts[course];
- let detail=courseTraits[course][surface];
- let routeLabel="";
- let metrics=fact[surface];
- const routeMap=courseRouteByDistance[course]&&courseRouteByDistance[course][surface];
- if(routeMap&&distance>0){
-  if(routeMap[distance]) routeLabel=routeMap[distance];
-  else routeLabel="この距離の設定はJRA公式発走距離表で確認できません";
- }
- if(course==="京都"&&surface==="芝"&&distance>0&&routeLabel){
-  if(routeLabel==="外回り"){
-   metrics="直線403.7m・高低差4.3m（Aコース基準）";
-   detail="外回り。3コーナー付近の坂を上り、4コーナーにかけて下るレイアウト。内回りよりコーナーがゆったりしています。";
-  }else if(routeLabel==="内回り"){
-   metrics="直線328.4m・高低差3.1m（Aコース基準）";
-   detail="内回り。外回りよりコンパクトで、3・4コーナーのカーブもタイト。3コーナー付近の坂を越えて直線に向かいます。";
-  }else if(routeLabel.includes("両設定")){
-   metrics="内回り：直線328.4m・高低差3.1m／外回り：直線403.7m・高低差4.3m（Aコース基準）";
-   detail="この距離には内回り・外回りの両方の発走設定があります。実際に使用する回りは当該レースのJRA公式出馬表・コース案内で確認してください。";
-  }
- }
- if(course==="中山"&&surface==="芝"&&distance>0&&routeLabel){
-  if(routeLabel==="内回り") detail="内回り。2・3コーナーのカーブがタイトな小回りコース。ゴール前には高低差の大きな急坂があります。";
-  else if(routeLabel==="外回り") detail="外回り。内回りよりコーナーがゆったりしたレイアウト。コース全体の高低差は5.3mで、ゴール前に急坂があります。";
-  else if(routeLabel.includes("両設定")) detail="この距離には内回り・外回りの両方の発走設定があります。実際に使用する回りは当該レースのJRA公式出馬表・コース案内で確認してください。内回りはコーナーがタイトです。";
- }
- if(course==="新潟"&&surface==="芝"){
-  if(distance===1000){routeLabel="直線コース";metrics="直線1000m（コーナーなし）";detail="芝1000mの直線コース。コーナーを回らない特殊な設定です。";}
-  else if(distance>0){detail="内回り・外回りの設定があります。距離だけで断定せず、当該レースのJRA公式出馬表・コース案内で確認してください。内・外とも3・4コーナーはスパイラルカーブ。";}
- }
- if(course==="阪神"&&surface==="芝"&&distance>0){routeLabel="距離別設定の照合が必要";detail+=" 距離別の内回り・外回りはJRA公式の発走距離表で確認してください。";}
- if((course==="京都"||course==="中山")&&surface==="芝"&&distance>0&&!routeLabel){routeLabel="JRA公式発走距離表に該当なし";detail+=" 入力距離がJRA公式の芝発走距離一覧にあるか確認してください。";}
- const routeText=routeLabel?"<br><b>距離別コース判定：</b>"+routeLabel:"<br><b>距離別コース判定：</b>距離を入力すると、公式資料で確認できる範囲を表示します。";
- const distanceText=distance>0?"<br><b>入力距離：</b>"+distance+"m":"";
- document.getElementById("courseProfile").innerHTML="<b>"+course+"・"+surface+"："+metrics+"</b>"+distanceText+routeText+"<br><b>コース形状：</b>"+detail+"<br><span class='small'>直線距離・高低差はJRA公式コースデータのAコース基準値です。京都は使用コース（A〜D）により直線距離が変わる場合があります。脚質への影響や当日の馬場バイアスを示すものではありません。</span>";
- document.getElementById("courseOfficialLink").href=fact.url;
 }
 // IndexedDBを主保存先にし、旧localStorageから初回移行する。
 const APP_STORAGE_KEYS=["jraHorsesV1","jraPredictionsV1","jraHistory","jraPastPerformancesV1","jraRaceRecordsV1","jraHorseMemosV1"];
@@ -1726,7 +1657,6 @@ raceDateInput.addEventListener("keydown",e=>{
   const iso=normalizeRaceDate(raceDateInput.value);
   if(iso)raceDateInput.value=iso.replace(/-/g,"/");
   else alert("開催日を8桁（例：20270110）または YYYY/MM/DD 形式で入力してください。");
-  updateOfficialSourceStatus();
  }
 });
 function attachCompactDateInput(id,label){
@@ -1754,16 +1684,8 @@ function attachCompactDateInput(id,label){
 }
 attachCompactDateInput("pastRaceDate","レース日");
 attachCompactDateInput("pastSourcePublishedAt","資料の掲載・更新日");
-function updateOfficialSourceStatus(){
- const date=formatRaceDate(raceDateInput.value)||"開催日未設定";
- const course=document.getElementById("course").value;
- const race=document.getElementById("race").value.trim()||"レース名未入力";
- document.getElementById("officialSourceStatus").textContent=date+"｜"+course+"｜"+race+" の公式資料を上のリンクから確認してください。自動取込は未実装です。";
-}
-document.getElementById("raceDate").addEventListener("change",updateOfficialSourceStatus);
-document.getElementById("race").addEventListener("input",updateOfficialSourceStatus);
-document.getElementById("course").addEventListener("change",()=>{updateCourseProfile();renderTreasureScout();});
-document.getElementById("surface").addEventListener("change",()=>{updateCourseProfile();updateCourseChangeStatus();renderTreasureScout();});
+document.getElementById("course").addEventListener("change",()=>{renderTreasureScout();});
+document.getElementById("surface").addEventListener("change",()=>{updateCourseChangeStatus();renderTreasureScout();});
 document.getElementById("previousCourseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("courseLayout").addEventListener("change",updateCourseChangeStatus);
 document.getElementById("distance").addEventListener("change",()=>{
@@ -1772,7 +1694,7 @@ document.getElementById("distance").addEventListener("change",()=>{
  if(document.getElementById("distance").value!=="other")custom.value="";
  updateCourseProfile();renderTreasureScout();
 });
-document.getElementById("customDistance").addEventListener("input",()=>{updateCourseProfile();renderTreasureScout();});
+document.getElementById("customDistance").addEventListener("input",()=>{renderTreasureScout();});
 // IndexedDBの初期化待ちで画面全体の操作をロックしない。
 const storageNotice=document.createElement("div");
 storageNotice.id="storageInitNotice";
