@@ -50,6 +50,7 @@ td,th{padding:9px 4px;border-bottom:1px solid #435163;text-align:center}
 <label class="small" for="raceClass">クラス</label><input id="raceClass" type="text" placeholder="例：未勝利">
 <label class="small" for="raceSexCondition">性別条件・指定</label><input id="raceSexCondition" type="text" placeholder="例：牝［指定］">
 <label class="small" for="raceWeightCondition">負担重量条件</label><input id="raceWeightCondition" type="text" placeholder="例：馬齢">
+<label class="small" for="raceDirection">コース回り</label><input id="raceDirection" type="text" placeholder="例：右回り">
 <label class="small" for="course">競馬場</label>
 <select id="course">
 <option>札幌</option><option>函館</option><option>福島</option>
@@ -1423,7 +1424,7 @@ function applyEntryCardRaceMeta(meta){
  const set=(id,value)=>{const el=document.getElementById(id);if(el&&value!==null&&value!==undefined&&value!=="")el.value=value;};
  set("raceDate",meta.date);set("course",meta.course);set("race",meta.race);set("surface",meta.surface);
  set("raceStartTime",meta.startTime);set("raceMeeting",meta.meeting);set("raceAgeCondition",meta.ageCondition);
- set("raceClass",meta.raceClass);set("raceSexCondition",meta.sexCondition);set("raceWeightCondition",meta.weightCondition);
+ set("raceClass",meta.raceClass);set("raceSexCondition",meta.sexCondition);set("raceWeightCondition",meta.weightCondition);set("raceDirection",meta.direction);
  if(meta.distance){const el=document.getElementById("distance");if(el){if([...el.options].some(o=>Number(o.value)===meta.distance))el.value=String(meta.distance);else{el.value="other";const custom=document.getElementById("customDistance");if(custom){custom.style.display="block";custom.value=meta.distance;}}}}
 }
 function previewEntryCard(){
@@ -1547,7 +1548,8 @@ function entryCardRows(){
  const classMatch=raw.match(/(新馬|未勝利|\d勝クラス|オープン|G[ⅠⅡⅢ123]|Jpn[ⅠⅡⅢ123])/);
  const sexMatch=raw.match(/(牝馬限定|牝\s*[［[]?指定[］]]?|牡・牝|[牝牡セ]限定)/);
  const weightMatch=raw.match(/(馬齢|定量|別定|ハンデ)/);
- return {entries,raceMeta:{date:dateMatch?dateMatch[1]+"/"+String(dateMatch[2]).padStart(2,"0")+"/"+String(dateMatch[3]).padStart(2,"0"):null,course:venueMatch?venueMatch[1]:null,race:raceMatch,distance:distanceMatch?Number(distanceMatch[1].replace(/,/g,"")):null,surface:distanceMatch?distanceMatch[2]:null,startTime:startMatch?startMatch[1].padStart(2,"0")+":"+startMatch[2]:null,meeting:meetingMatch?meetingMatch[1]:null,ageCondition:ageMatch?ageMatch[1]:null,raceClass:classMatch?classMatch[1]:null,sexCondition:sexMatch?sexMatch[1].replace(/\s+/g,""):null,weightCondition:weightMatch?weightMatch[1]:null}};
+ const directionMatch=raw.match(/メートル（(?:芝|ダート)・(右|左|直線)/);
+ return {entries,raceMeta:{date:dateMatch?dateMatch[1]+"/"+String(dateMatch[2]).padStart(2,"0")+"/"+String(dateMatch[3]).padStart(2,"0"):null,course:venueMatch?venueMatch[1]:null,race:raceMatch,distance:distanceMatch?Number(distanceMatch[1].replace(/,/g,"")):null,surface:distanceMatch?distanceMatch[2]:null,startTime:startMatch?startMatch[1].padStart(2,"0")+":"+startMatch[2]:null,meeting:meetingMatch?meetingMatch[1]:null,ageCondition:ageMatch?ageMatch[1]:null,raceClass:classMatch?classMatch[1]:null,sexCondition:sexMatch?sexMatch[1].replace(/\s+/g,""):null,weightCondition:weightMatch?weightMatch[1]:null,direction:directionMatch?directionMatch[1]:null}};
 }
 function registerEntryCard(){
  const result=entryCardRows();if(result.error){alert(result.error);return;}
@@ -1608,7 +1610,7 @@ function savePrediction(){
   distance,surface:document.getElementById("surface").value,going:document.getElementById("going").value,
   startTime:document.getElementById("raceStartTime").value||null,meeting:document.getElementById("raceMeeting").value||null,
   ageCondition:document.getElementById("raceAgeCondition").value||null,raceClass:document.getElementById("raceClass").value||null,
-  sexCondition:document.getElementById("raceSexCondition").value||null,weightCondition:document.getElementById("raceWeightCondition").value||null,
+  sexCondition:document.getElementById("raceSexCondition").value||null,weightCondition:document.getElementById("raceWeightCondition").value||null,  direction:document.getElementById("raceDirection").value||null,
   previousCourseLayout:document.getElementById("previousCourseLayout").value||null,courseLayout:document.getElementById("courseLayout").value||null,
   method:"manual-rating-softmax-v1",
   horses:horses.map(h=>({name:h.name,horseNumber:h.horseNumber||null,frameNumber:h.frameNumber||null,runningStyle:h.runningStyle||"unknown",odds:h.odds,rating:h.rating,probability:h.probability,ev:h.ev,commonMemo:h.commonMemo||"",raceMemo:h.raceMemo||"",sire:h.sire||"",damsire:h.damsire||"",blinkers:h.blinkers||"unknown"})),
