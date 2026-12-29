@@ -1007,7 +1007,15 @@ async function extractJraPdf(){
    pages.push("===== "+n+"ページ =====\n"+splitText+"\n\n【従来の全体抽出（比較用）】\n"+lines.join("\n"));  }
   extractedJraPdfText="ファイル名："+selectedJraPdf.name+"\nページ数："+pdf.numPages+"\n抽出日時："+new Date().toLocaleString("ja-JP")+"\n\n"+pages.join("\n\n");
   const preview=document.getElementById("pdfExtractPreview");
-  preview.textContent=extractedJraPdfText.slice(0,18000)+(extractedJraPdfText.length>18000?"\n\n…プレビューは18,000文字まで。保存ファイルには全文が含まれます。":"");
+  // 抽出テキストを左右別々のパネルで表示。保存用の全文テキストは変更しない。
+  const escHtml=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  preview.innerHTML=pages.map((pageText,index)=>{
+   const left=pageText.match(/【左列（中央より左）】\\n([\\s\\S]*?)(?=\\n\\n【右列（中央より右）】|\\n\\n【従来の全体抽出|$)/);
+   const right=pageText.match(/【右列（中央より右）】\\n([\\s\\S]*?)(?=\\n\\n【従来の全体抽出|$)/);
+   const single=pageText.match(/【単一列・全幅配置】\\n([\\s\\S]*?)(?=\\n\\n【従来の全体抽出|$)/);
+   const panel=(heading,body)=>'<section style="border:1px solid #777;border-radius:8px;padding:10px;min-width:0"><strong>'+heading+'</strong><pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:inherit">'+escHtml(body||"")+'</pre></section>';
+   return '<div style="margin:12px 0"><strong>===== '+(index+1)+'ページ =====</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;margin-top:8px">'+(left&&right?panel("左列",left[1])+panel("右列",right[1]):panel("全幅・単一列",single?single[1]:"分割結果なし"))+'</div></div>';
+  }).join("")+'<p class="small">画面は左右別パネル表示です。テキスト保存では従来の比較用全文も含めて保存します。</p>';
   preview.style.display="block";
   document.getElementById("downloadPdfTextButton").disabled=false;
   document.getElementById("analyzePdfButton").disabled=false;
